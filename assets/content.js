@@ -1,7 +1,9 @@
 /* The words. One source of truth for all three hybrid drafts. */
 (function () {
   const I = DRAW.icon, F = DRAW.flourish;
-  const rise = (n, html) => `<div class="rise" style="--d:${(3.0 + n * 0.25).toFixed(2)}s">${html}</div>`;
+  /* the address is pieced together here so it never appears whole in the page source, out of reach of simple scrapers */
+  const MAIL = ['letters', 'natevr', 'net'], mail = `${MAIL[0]}&#64;${MAIL[1]}&#46;${MAIL[2]}`;
+  const rise =(n, html) => `<div class="rise" style="--d:${(3.0 + n * 0.25).toFixed(2)}s">${html}</div>`;
 
   window.CONTENT = [
     { id: 'prologue', label: 'Prologue',
@@ -9,7 +11,7 @@
           <h1 class="write">Nathan<br>van Rensburg</h1>
           ${rise(1, `<p class="sub">A repository of sketches, scripts, and slow labor.</p>`)}
           ${F()}
-          ${rise(3, `<p class="meta">Software maker · South Africa<br><span class="todo">your city / one-line tagline</span></p>`)}
+          ${rise(3, `<p class="meta">Software maker · Johannesburg, South Africa</p>`)}
         </div><div class="folio">i</div>`,
       R: () => `<div class="kicker">Table of Contents</div><h2 class="write">The Ledger</h2>
         <ol class="toc">
@@ -53,9 +55,9 @@
 
     { id: 'scholar', label: 'The Scholar',
       L: () => `${I('book')}<div class="kicker">Book III · The Scholar</div><h2 class="write">Formal Education</h2>
-        <p class="meta"><span class="todo">Degree, institution, years</span></p>
-        <p class="initial"><span class="todo">A line or two about what you studied, what you loved, and any distinctions.</span></p>
-        <ul class="plain"><li><span class="todo">Qualification &middot; Institution &middot; Year</span></li><li><span class="todo">Certification &middot; Issuer &middot; Year</span></li></ul>
+        <p class="meta">Computer science, statistics &amp; business analytics</p>
+        <p class="initial">I began in actuarial science and soon turned towards business analytics, computer science and statistics. Statistics was the part I loved most, along with learning how systems are built and how they can make a real difference in the world.</p>
+        <ul class="plain"><li>BSc Honours, Computer Science &middot; Unisa &middot; 2026&ndash;2027 <i>(in progress)</i></li><li>BSc Business Analytics (Computer Science &amp; Statistics) &middot; North-West University &middot; 2022&ndash;2024</li><li>Actuarial Science &middot; North-West University &middot; 2021</li></ul>
         <div class="folio">7</div>`,
       R: () => `<div class="kicker">&nbsp;</div><h2 class="write" style="margin-top:58px">The Craft</h2>
         <p class="meta">Tools of the trade</p>
@@ -67,22 +69,23 @@
     { id: 'misc', label: 'Miscellany',
       L: () => `${I('rose')}<div class="kicker">Book IV · Miscellany</div><h2 class="write">Loves &amp; Pursuits</h2>
         <p class="initial">I am happiest in stone and silence: a cathedral nave, a library with a ladder on rails, a gothic spire in fog.</p>
-        <ul class="plain cols"><li>Cathedrals &amp; gothic architecture</li><li>Old libraries</li><li>Classical literature</li><li>Cinema</li><li><span class="todo">hobby</span></li><li><span class="todo">hobby</span></li></ul>
+        <ul class="plain cols"><li>Cathedrals &amp; gothic architecture</li><li>Old libraries</li><li>Classical literature, and essays on what I read</li><li>Cinema</li><li>Brazilian jiu-jitsu</li><li>Running</li><li>Cooking</li><li>Tinkering with whatever in computer science catches my eye</li><li>Linear algebra (on good days)</li></ul>
         <div class="folio">9</div>`,
       R: () => `${I('ladder')}<div class="kicker">&nbsp;</div><h2 class="write">Marginalia</h2>
         <p class="meta">Things in the margins</p>
-        <p><span class="todo">Currently reading &middot; listening &middot; building</span></p>
+        <p><b>Reading:</b> <i>Paradise Lost</i>, John Milton &middot; <i>The Infinity Machine</i>, Sebastian Mallaby</p>
+        <p><b>Building:</b> Vouchr again, this time in Rust</p>
         <div class="marg">&ldquo;Ink on paper is the only truth.&rdquo;</div>
         <p class="meta" style="margin-top:1rem">Sketches &amp; verse rest in the drawer for now.</p>
         <div class="folio">10</div>` },
 
     { id: 'colophon', label: 'Colophon',
       L: () => `${I('candle')}<div class="kicker">Book V · Colophon</div><h2 class="write">Correspondence</h2>
-        <p class="initial">Letters are welcome. <span class="todo">email / contact method</span></p>
+        <p class="initial">Letters are welcome. Write to <a href="mailto:${mail}">${mail}</a>.</p>
         <ul class="plain"><li><a href="https://github.com/NathanVanR" rel="me">GitHub</a></li><li><a href="https://www.youtube.com/@nvanrensburg">YouTube</a></li></ul>
         <div class="folio">11</div>`,
       R: () => `<div class="kicker">&nbsp;</div><h2 class="write" style="margin-top:58px">How this was made</h2>
-        <p>Set in EB Garamond and IM Fell English. Built with React. Constructed in the tradition of digital minimalism: no trackers, no cookies, just text.</p>
+        <p>Set in EB Garamond and IM Fell English. Written by hand in plain HTML, CSS and JavaScript, with no framework, and hosted on GitHub Pages. Constructed in the tradition of digital minimalism: no trackers, no cookies, just text.</p>
         ${F()}
         <div class="marg">Finis coronat opus.</div>
         <div class="folio">12</div>` }
