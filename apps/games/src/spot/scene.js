@@ -22,7 +22,7 @@ export const themeKeysFor = xmas => THEME_KEYS.filter(k => xmas || !THEMES[k].xm
 export const SPOT_LEVELS = {
   easy:   { label: 'Easy',   count: 5, note: '5 differences, big ones.' },
   medium: { label: 'Medium', count: 7, note: '7 differences.' },
-  hard:   { label: 'Hard',   count: 9, note: '9 differences, some very small.' }
+  hard:   { label: 'Hard',   count: 9, note: '9 differences, some small.' }
 };
 export const SPOT_KEYS = Object.keys(SPOT_LEVELS);
 
@@ -73,14 +73,15 @@ export function makeDifferences(theme, level, seed) {
     return k;
   };
   const order = a.elements.map(e => e.id).sort(() => rand() - 0.5);
-  const mag = { easy: { hue: 120, grow: 1.6, shrink: 0.55, move: 0 }, medium: { hue: 70, grow: 1.4, shrink: 0.7, move: 20 }, hard: { hue: 38, grow: 1.22, shrink: 0.8, move: 13 } }[level] || { hue: 70, grow: 1.4, shrink: 0.7, move: 20 };
+  // Even on Hard a change must be clearly visible once you look in the right place.
+  const mag = { easy: { hue: 150, grow: 1.7, shrink: 0.5, move: 0 }, medium: { hue: 110, grow: 1.5, shrink: 0.6, move: 30 }, hard: { hue: 80, grow: 1.4, shrink: 0.65, move: 24 } }[level] || { hue: 110, grow: 1.5, shrink: 0.6, move: 30 };
 
   const wantAdd = level === 'easy' ? 1 : 1;
   const wanted = cfg.count - wantAdd;
   for (const id of order) {
     if (diffs.length >= wanted) break;
     const e = b.elements.find(x => x.id === id);
-    if (diffs.some(d => dist(d, e) < 96)) continue;
+    if (diffs.some(d => dist(d, e) < 112)) continue;
     const kind = kindsFor(e)[Math.floor(rand() * kindsFor(e).length)];
     const r = Math.round(30 * e.s + 14);
     if (kind === 'remove') { b.elements = b.elements.filter(x => x.id !== id); diffs.push({ id, kind, x: e.x, y: e.y - 20, r }); continue; }
@@ -100,7 +101,7 @@ export function makeDifferences(theme, level, seed) {
     const pool = isSky ? t.sky : t.land;
     const type = pool[Math.floor(rand() * pool.length)];
     const id = 1000 + diffs.length;
-    b.elements.push({ id, type, x: p.x, y: p.y, s: level === 'hard' ? 0.8 : 1, h: Math.round(rand() * 360), v: 0, flip: false });
+    b.elements.push({ id, type, x: p.x, y: p.y, s: level === 'hard' ? 0.95 : 1.1, h: Math.round(rand() * 360), v: 0, flip: false });
     diffs.push({ id, kind: 'add', x: p.x, y: p.y - 20, r: 42 });
   }
   return { a, b, diffs };
