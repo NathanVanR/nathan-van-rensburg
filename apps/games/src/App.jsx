@@ -98,9 +98,10 @@ function Hub() {
       <header className="hub-head">
         {xmas ? <XmasCrest /> : (
           <svg className="crest draw-in" viewBox="0 0 64 80" aria-hidden="true">
-            <path className="ln" pathLength="1" d="M10 76V38A22 22 0 0 1 32 5 22 22 0 0 1 54 38V76" />
-            <path className="ln g" pathLength="1" style={{ '--d': '.5s' }} d="M18 76V42A14 14 0 0 1 32 17 14 14 0 0 1 46 42V76M32 17V76" />
-            <circle className="ln" pathLength="1" style={{ '--d': '1s' }} cx="32" cy="36" r="6" />
+            <rect className="ln" pathLength="1" x="8" y="20" width="48" height="48" rx="10" />
+            {[[22, 34], [42, 34], [32, 44], [22, 54], [42, 54]].map(([x, y], i) => (
+              <circle key={i} className="pop" style={{ '--d': 0.8 + i * 0.12 + 's' }} cx={x} cy={y} r="4.5" fill="#e6c987" />
+            ))}
           </svg>
         )}
         <h1>{xmas ? 'The Christmas Games Room' : 'The Games Room'}</h1>
