@@ -1,6 +1,6 @@
 import ANSWERS from './answers.js';
 import VALID from './valid.js';
-import { PACKS } from '../wordsearch/packs.js';
+import { ALL_PACKS, packsFor } from '../wordsearch/packs.js';
 import { hashString } from '../wordsearch/engine.js';
 
 export const ROUNDS = 6;
@@ -27,10 +27,10 @@ export function keyStates(guesses, answer) {
 }
 
 export const themed = id => {
-  const pack = PACKS.find(p => p.id === id);
+  const pack = ALL_PACKS.find(p => p.id === id);
   return pack ? pack.words.filter(w => w.length === 5) : [];
 };
-export const themedCategories = () => PACKS.map(p => ({ id: p.id, title: p.title, count: themed(p.id).length })).filter(c => c.count >= 12);
+export const themedCategories = (xmas = false) => packsFor(xmas).map(p => ({ id: p.id, title: p.title, count: themed(p.id).length })).filter(c => c.count >= 12);
 
 export function makeAnswer({ mode, seed, cat, day }) {
   if (mode === 'daily') return ANSWERS[hashString('wordle' + day) % ANSWERS.length];
@@ -40,7 +40,7 @@ export function makeAnswer({ mode, seed, cat, day }) {
 
 const VALID_SET = new Set(VALID);
 ANSWERS.forEach(w => VALID_SET.add(w));
-const THEMED_SET = new Set(PACKS.flatMap(p => p.words.filter(w => w.length === 5)));
+const THEMED_SET = new Set(ALL_PACKS.flatMap(p => p.words.filter(w => w.length === 5)));
 export const isValidGuess = w => w.length === 5 && (VALID_SET.has(w) || THEMED_SET.has(w));
 
 export const MESSAGES = ['Genius', 'Magnificent', 'Impressive', 'Splendid', 'Great', 'Phew'];

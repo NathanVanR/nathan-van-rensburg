@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { PACKS, LEVEL_CFG, LEVEL_KEYS, pickWords, buildRound, dailyDef } from './packs.js';
+import { PACKS, ALL_PACKS, CHRISTMAS_PACKS, packsFor, packById, LEVEL_CFG, LEVEL_KEYS, pickWords, buildRound, dailyDef } from './packs.js';
 import { generate, cleanWords } from './engine.js';
 
 test('the categories are the ones asked for', () => {
@@ -8,7 +8,7 @@ test('the categories are the ones asked for', () => {
 });
 
 test('every bank word is a clean 3-to-20 letter A-Z token with no duplicates', () => {
-  for (const p of PACKS) {
+  for (const p of ALL_PACKS) {
     const bad = p.words.filter(x => !/^[A-Z]{3,20}$/.test(x));
     assert.deepEqual(bad, [], p.id + ' has unusable words');
     assert.equal(new Set(p.words).size, p.words.length, p.id + ' has duplicates');
@@ -17,7 +17,7 @@ test('every bank word is a clean 3-to-20 letter A-Z token with no duplicates', (
 });
 
 test('every category can fill every level from words that really fit that level', () => {
-  for (const p of PACKS) for (const level of LEVEL_KEYS) {
+  for (const p of ALL_PACKS) for (const level of LEVEL_KEYS) {
     const cfg = LEVEL_CFG[level];
     const fits = p.words.filter(x => x.length >= cfg.min && x.length <= cfg.max);
     assert.ok(fits.length >= cfg.count, `${p.id} ${level}: only ${fits.length} words fit`);
@@ -35,7 +35,7 @@ test('same seed gives the same words, a different seed gives a different set', (
 });
 
 test('rounds always generate with every word placed, at every level', () => {
-  for (const p of PACKS) for (const level of LEVEL_KEYS) for (const seed of [1, 2, 3]) {
+  for (const p of ALL_PACKS) for (const level of LEVEL_KEYS) for (const seed of [1, 2, 3]) {
     const def = buildRound(p, level, seed * 1000 + 17);
     const pz = generate(def);
     assert.equal(pz.unplaced.length, 0, `${p.id} ${level} seed ${seed} left out ${pz.unplaced}`);
@@ -54,4 +54,11 @@ test('the daily puzzle is stable for a date and differs by level', () => {
   assert.notDeepEqual(dailyDef('easy', d).words, dailyDef('hard', d).words);
   assert.match(dailyDef('medium', d).daily, /^2026-06-15$/);
   assert.equal(cleanWords(dailyDef('hard', d).words).length, LEVEL_CFG.hard.count);
+});
+
+test('christmas categories are offered only in christmas mode but always reachable by link', () => {
+  assert.deepEqual(CHRISTMAS_PACKS.map(p => p.id), ['christmas', 'nativity']);
+  assert.deepEqual(packsFor(false), PACKS);
+  assert.ok(packsFor(true).length === PACKS.length + CHRISTMAS_PACKS.length);
+  assert.equal(packById('christmas').id, 'christmas');
 });

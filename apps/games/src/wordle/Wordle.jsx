@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useChristmas } from '../shared/season.js';
 import Keyboard from '../shared/Keyboard.jsx';
 import { GameTop, PauseCover, useGameTimer, fmt } from '../shared/timer.jsx';
 import { ROUNDS, dayNumber, evaluate, keyStates, makeAnswer, isValidGuess, themedCategories, MESSAGES, shareText } from './engine.js';
@@ -28,7 +29,8 @@ function Home({ navigate }) {
   const day = dayNumber();
   const today = store.get(`games.wordle.g.daily-${day}`);
   const stats = store.get(STATS) || blankStats();
-  const cats = useMemo(themedCategories, []);
+  const xmas = useChristmas();
+  const cats = useMemo(() => themedCategories(xmas), [xmas]);
   return (
     <div className="screen">
       <button className="back" onClick={() => navigate('/')}>‹ Games</button>
@@ -73,7 +75,7 @@ function Play({ navigate, mode, seed = 0, cat }) {
   const key = 'games.wordle.g.' + id;
   const answer = useMemo(() => makeAnswer({ mode, seed, cat, day }), [mode, seed, cat, day]);
   const saved = useMemo(() => store.get(key), [key]);
-  const title = mode === 'daily' ? 'Wordle · Daily' : mode === 'cat' ? 'Wordle · ' + (themedCategories().find(c => c.id === cat)?.title || 'Theme') : 'Wordle';
+  const title = mode === 'daily' ? 'Wordle · Daily' : mode === 'cat' ? 'Wordle · ' + (themedCategories(true).find(c => c.id === cat)?.title || 'Theme') : 'Wordle';
 
   const [guesses, setGuesses] = useState(saved?.guesses || []);
   const [cur, setCur] = useState('');

@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { useChristmas } from '../shared/season.js';
 import Keyboard from '../shared/Keyboard.jsx';
 import { GameTop, PauseCover, useGameTimer, fmt } from '../shared/timer.jsx';
-import { PACKS, packById, randomSeed } from '../wordsearch/packs.js';
+import { packsFor, packById, randomSeed } from '../wordsearch/packs.js';
 import { CW_LEVELS, CW_KEYS, generateCrossword, pickCrosswordWords, slotCells } from './engine.js';
 
 const store = {
@@ -20,6 +21,7 @@ export default function Crossword({ path, navigate }) {
 }
 
 function Home({ navigate }) {
+  const xmas = useChristmas();
   const [level, setLevelState] = useState(getLevel);
   const setLevel = l => { setLevelState(l); store.set('games.cw.level', l); };
   const stats = store.get('games.cw.stats') || {};
@@ -38,8 +40,8 @@ function Home({ navigate }) {
       <h2 className="section">Choose a category</h2>
       <p className="small">Every puzzle uses a fresh set of words from the category.</p>
       <div className="pack-grid">
-        {PACKS.map(p => (
-          <button key={p.id} className="pack-card" onClick={() => navigate(`/crossword/${p.id}/${level}/${randomSeed()}`)}>
+        {packsFor(xmas).map(p => (
+          <button key={p.id} className={'pack-card' + (p.id === 'christmas' || p.id === 'nativity' ? ' xmas-card' : '')} onClick={() => navigate(`/crossword/${p.id}/${level}/${randomSeed()}`)}>
             <b>{p.title}</b><small>{p.blurb}</small>
             {stats[p.id] > 0 && <span className="tick">{stats[p.id]} solved</span>}
           </button>

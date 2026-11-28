@@ -3,7 +3,8 @@ import {
   generate, cleanWords, lineCells, snapEnd, matchSelection, placementCells,
   encodePuzzle, decodePuzzle, hashString, LEVELS, SIZES
 } from './engine.js';
-import { PACKS, packById, dailyDef, buildRound, LEVEL_CFG, LEVEL_KEYS, randomSeed } from './packs.js';
+import { useChristmas } from '../shared/season.js';
+import { packsFor, packById, dailyDef, buildRound, LEVEL_CFG, LEVEL_KEYS, randomSeed } from './packs.js';
 
 const COLORS = ['#b8412f', '#2f6aa8', '#2f8a63', '#b8892b', '#7a4a9c', '#c0567c', '#3b8a96', '#8a6a3a'];
 const LEVEL_NOTE = { easy: 'Across, down and diagonal', medium: 'Most directions, some backwards', hard: 'Every direction, backwards too' };
@@ -68,6 +69,7 @@ function BadLink({ navigate }) {
 
 /* ------------------------------------------------------------------ home */
 function Home({ navigate }) {
+  const xmas = useChristmas();
   const [level, setLevelState] = useState(getLevel);
   const setLevel = l => { setLevelState(l); store.set('games.ws.level', l); };
   const daily = dailyDef(level);
@@ -99,8 +101,8 @@ function Home({ navigate }) {
       <h2 className="section">Choose a category</h2>
       <p className="small">Every round picks a fresh set of words from the category.</p>
       <div className="pack-grid">
-        {PACKS.map(p => (
-          <button key={p.id} className="pack-card" onClick={() => navigate(`/ws/pack/${p.id}/${level}/${randomSeed()}`)}>
+        {packsFor(xmas).map(p => (
+          <button key={p.id} className={'pack-card' + (p.id === 'christmas' || p.id === 'nativity' ? ' xmas-card' : '')} onClick={() => navigate(`/ws/pack/${p.id}/${level}/${randomSeed()}`)}>
             <b>{p.title}</b><small>{p.blurb}</small>
             {stats[p.id] > 0 && <span className="tick" title="Rounds solved">{stats[p.id]} solved</span>}
           </button>

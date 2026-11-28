@@ -12,9 +12,12 @@ export const THEMES = {
   winter: { label: 'Winter', top: '#b6d2ee', bottom: '#f1f7ff', ground: '#f3f7fb', horizon: 258, sky: ['cloud', 'snowflake', 'snowflake', 'bird', 'snowflake', 'cloud'], land: ['snowman', 'pinesnow', 'igloo', 'sled', 'pinesnow', 'snowman', 'lantern'] },
   safari: { label: 'Safari', top: '#ffd49a', bottom: '#fff4d9', ground: '#d8b468', horizon: 262, sky: ['sun', 'cloud', 'bird', 'bird', 'cloud'], land: ['acacia', 'giraffe', 'elephant', 'zebra', 'bush', 'rock', 'acacia', 'zebra'] },
   cathedral: { label: 'Cathedral square', top: '#27335f', bottom: '#e8b878', ground: '#4d5166', horizon: 272, sky: ['moon', 'cloud', 'bird', 'star', 'bird', 'cloud'], land: ['cathedral', 'archwin', 'lantern', 'tree', 'bench', 'lantern', 'tower', 'archwin'] },
+  christmas: { label: 'Christmas', top: '#14234f', bottom: '#4a6aa8', ground: '#f3f7fb', horizon: 262, sky: ['star', 'moon', 'snowflake', 'sleigh', 'star', 'snowflake', 'cloud'], land: ['xtree', 'gift', 'candycane', 'wreath', 'stocking', 'snowman', 'xtree', 'gift', 'lantern'], xmas: true },
   garden: { label: 'Garden', top: '#d6efff', bottom: '#f4fbff', ground: '#78b966', horizon: 235, sky: ['cloud', 'sun', 'butterfly', 'butterfly', 'bird', 'cloud'], land: ['flower', 'flower', 'mushroom', 'tree', 'flower', 'ladybug', 'rock', 'flower'] }
 };
 export const THEME_KEYS = Object.keys(THEMES);
+/** Themes to offer: the Christmas picture is only listed while Christmas mode is on. */
+export const themeKeysFor = xmas => THEME_KEYS.filter(k => xmas || !THEMES[k].xmas);
 
 export const SPOT_LEVELS = {
   easy:   { label: 'Easy',   count: 5, note: '5 differences, big ones.' },
@@ -24,10 +27,10 @@ export const SPOT_LEVELS = {
 export const SPOT_KEYS = Object.keys(SPOT_LEVELS);
 
 // Only shapes that look different when mirrored may be flipped (symmetric ones would show no change).
-export const FLIPPABLE = new Set(['house', 'fish', 'cow', 'sheep', 'giraffe', 'elephant', 'zebra', 'chicken', 'sled', 'butterfly']);
-const VARIANT = new Set(['house', 'tree', 'flower', 'sun', 'tower', 'planet', 'snowman', 'barn', 'acacia', 'archwin']);
+export const FLIPPABLE = new Set(['house', 'fish', 'cow', 'sheep', 'giraffe', 'elephant', 'zebra', 'chicken', 'sled', 'butterfly', 'sleigh', 'stocking', 'candycane']);
+const VARIANT = new Set(['house', 'tree', 'flower', 'sun', 'tower', 'planet', 'snowman', 'barn', 'acacia', 'archwin', 'xtree', 'wreath', 'gift']);
 // Shapes whose drawing ignores the hue, so a colour change would be invisible.
-export const NO_COLOR = new Set(['cloud', 'bubble', 'star', 'moon', 'rock', 'bat', 'snowflake', 'haybale', 'crater', 'igloo', 'comet', 'pinesnow', 'bird', 'fence', 'cow', 'sheep', 'giraffe', 'zebra']);
+export const NO_COLOR = new Set(['cloud', 'bubble', 'star', 'moon', 'rock', 'bat', 'snowflake', 'haybale', 'crater', 'igloo', 'comet', 'pinesnow', 'bird', 'fence', 'cow', 'sheep', 'giraffe', 'zebra', 'sleigh', 'candycane', 'stocking']);
 
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 
