@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { useChristmas } from '../shared/season.js';
 import SceneSvg from './Scene.jsx';
 import { GameTop, PauseCover, useGameTimer, fmt } from '../shared/timer.jsx';
-import { THEMES, THEME_KEYS, SPOT_LEVELS, SPOT_KEYS, makeScene, makeDifferences } from './scene.js';
+import { THEMES, THEME_KEYS, themeKeysFor, SPOT_LEVELS, SPOT_KEYS, makeScene, makeDifferences } from './scene.js';
 import { randomSeed } from '../wordsearch/packs.js';
 
 const store = {
@@ -19,6 +20,7 @@ export default function SpotDiff({ path, navigate }) {
 }
 
 function Home({ navigate }) {
+  const keys = themeKeysFor(useChristmas());
   const [level, setLevelState] = useState(getLevel);
   const setLevel = l => { setLevelState(l); store.set('games.spot.level', l); };
   const stats = store.get('games.spot.stats') || {};
@@ -36,7 +38,7 @@ function Home({ navigate }) {
         <small>{SPOT_LEVELS[level].note}</small>
       </div>
       <div className="pack-grid scenes">
-        {THEME_KEYS.map(k => (
+        {keys.map(k => (
           <button key={k} className="pack-card scene-card" onClick={() => go(k)}>
             <span className="thumb"><SceneSvg scene={makeScene(k, 3)} label="" /></span>
             <b>{THEMES[k].label}</b>
@@ -44,7 +46,7 @@ function Home({ navigate }) {
           </button>
         ))}
       </div>
-      <button className="feature-card ink" onClick={() => go(THEME_KEYS[Math.floor(Math.random() * THEME_KEYS.length)])}>
+      <button className="feature-card ink" onClick={() => go(keys[Math.floor(Math.random() * keys.length)])}>
         <span className="kicker">Not sure?</span>
         <b>Surprise me</b>
       </button>

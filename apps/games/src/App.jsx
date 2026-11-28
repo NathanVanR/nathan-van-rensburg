@@ -5,6 +5,7 @@ import Wordle from './wordle/Wordle.jsx';
 import Crossword from './crossword/Crossword.jsx';
 import SpotDiff from './spot/SpotDiff.jsx';
 import Bible from './bible/Bible.jsx';
+import { useChristmas, setChristmas, isDecember } from './shared/season.js';
 import UpdateBanner from './shared/UpdateBanner.jsx';
 
 const useRoute = () => {
@@ -34,12 +35,51 @@ export default function App() {
   else if (starts(route, '/spot')) page = <SpotDiff path={route.slice(5)} navigate={navigate} />;
   else if (starts(route, '/bible')) page = <Bible path={route.slice(6)} navigate={navigate} />;
   else page = <Hub />;
-  return <><UpdateBanner />{page}</>;
+  const xmas = useChristmas();
+  return <><UpdateBanner />{xmas && <Snow />}{page}</>;
 }
 
-const Art = ({ children }) => <svg className="card-art draw-in" viewBox="0 0 120 120" aria-hidden="true">{children}</svg>;
+/* Falling snow for Christmas mode. Pure CSS, no pointer events, and still when motion is reduced. */
+const FLAKES = Array.from({ length: 28 }, (_, i) => ({ left: (i * 37) % 100, size: 3 + (i * 7) % 5, dur: 9 + (i * 5) % 9, delay: -((i * 3) % 14), drift: ((i * 11) % 40) - 20 }));
+function Snow() {
+  return (
+    <div className="snow" aria-hidden="true">
+      {FLAKES.map((f, i) => <i key={i} style={{ left: f.left + '%', width: f.size, height: f.size, animationDuration: f.dur + 's', animationDelay: f.delay + 's', '--drift': f.drift + 'px' }} />)}
+    </div>
+  );
+}
+
+const Art = ({ children }) => {
+  const xmas = useChristmas();
+  return (
+    <svg className="card-art draw-in" viewBox="0 0 120 120" aria-hidden="true">
+      {children}
+      {xmas && <g className="hat"><path d="M2 30 Q10 -2 52 6 Q30 14 22 38Z" fill="#c8282f" /><path d="M-2 34 Q10 24 26 38 L20 46 Q6 36 -2 34Z" fill="#fff" /><circle cx="52" cy="6" r="7" fill="#fff" /></g>}
+    </svg>
+  );
+};
+
+function XmasCrest() {
+  return (
+    <svg className="crest draw-in" viewBox="0 0 64 80" aria-hidden="true">
+      <path className="ln" pathLength="1" d="M32 6 L50 30 H40 L56 54 H42 L58 72 H6 L22 54 H8 L24 30 H14Z" style={{ stroke: '#4fb477' }} />
+      <path className="ln r" pathLength="1" style={{ '--d': '.6s', stroke: '#e0474c' }} d="M20 40 Q32 48 44 40 M16 58 Q32 68 48 58" />
+      <polygon className="pop" style={{ '--d': '1.1s' }} points="32,0 35,7 42,7 36.500,11.500 38.500,18 32,14 25.500,18 27.500,11.500 22,7 29,7" fill="#ffd54a" />
+    </svg>
+  );
+}
+
+function XmasToggle({ on }) {
+  return (
+    <button className={'xmas-toggle' + (on ? ' on' : '')} role="switch" aria-checked={on} onClick={() => setChristmas(!on)}>
+      <span className="track"><span className="knob" /></span>
+      <span>{on ? 'Christmas view' : 'Normal view'}</span>
+    </button>
+  );
+}
 
 function Hub() {
+  const xmas = useChristmas();
   const [installEvent, setInstallEvent] = useState(null);
   const [hideTip, setHideTip] = useState(() => { try { return localStorage.getItem('games.tip') === '1'; } catch { return false; } });
 
@@ -56,13 +96,17 @@ function Hub() {
   return (
     <div className="screen hub">
       <header className="hub-head">
-        <svg className="crest draw-in" viewBox="0 0 64 80" aria-hidden="true">
-          <path className="ln" pathLength="1" d="M10 76V38A22 22 0 0 1 32 5 22 22 0 0 1 54 38V76" />
-          <path className="ln g" pathLength="1" style={{ '--d': '.5s' }} d="M18 76V42A14 14 0 0 1 32 17 14 14 0 0 1 46 42V76M32 17V76" />
-          <circle className="ln" pathLength="1" style={{ '--d': '1s' }} cx="32" cy="36" r="6" />
-        </svg>
-        <h1>The Games Room</h1>
-        <p>Pick a game. Everything works offline once it has loaded.</p>
+        {xmas ? <XmasCrest /> : (
+          <svg className="crest draw-in" viewBox="0 0 64 80" aria-hidden="true">
+            <path className="ln" pathLength="1" d="M10 76V38A22 22 0 0 1 32 5 22 22 0 0 1 54 38V76" />
+            <path className="ln g" pathLength="1" style={{ '--d': '.5s' }} d="M18 76V42A14 14 0 0 1 32 17 14 14 0 0 1 46 42V76M32 17V76" />
+            <circle className="ln" pathLength="1" style={{ '--d': '1s' }} cx="32" cy="36" r="6" />
+          </svg>
+        )}
+        <h1>{xmas ? 'The Christmas Games Room' : 'The Games Room'}</h1>
+        <p>{xmas ? 'Pick a game and settle by the fire. Everything works offline once it has loaded.' : 'Pick a game. Everything works offline once it has loaded.'}</p>
+        <XmasToggle on={xmas} />
+        {!xmas && isDecember() && <p className="small">It is December. Switch to the Christmas view for festive words and pictures.</p>}
       </header>
 
       <div className="shelf">
@@ -90,7 +134,7 @@ function Hub() {
             ))}
             <path className="ln r" pathLength="1" style={{ '--d': '.6s' }} d="M22 32H98" strokeWidth="15" strokeLinecap="round" opacity=".38" />
           </Art>
-          <span className="card-text"><b>Word search</b><small>Daily puzzles, 12 categories, three levels.</small></span>
+          <span className="card-text"><b>Word search</b><small>{xmas ? 'Daily puzzles, 14 categories with two for Christmas.' : 'Daily puzzles, 12 categories, three levels.'}</small></span>
         </button>
 
         <button className="game-card" onClick={() => navigate('/wordle')}>
@@ -100,7 +144,7 @@ function Hub() {
               <rect key={i} className="pop" style={{ '--d': i * 0.06 + 's' }} x={16 + (i % 5) * 18.4} y={26 + Math.floor(i / 5) * 24} width="16" height="20" rx="2" fill={f} />
             ))}
           </Art>
-          <span className="card-text"><b>Wordle</b><small>Daily word, random words, and themed ones.</small></span>
+          <span className="card-text"><b>Wordle</b><small>{xmas ? 'Daily word, random words, and Christmas ones.' : 'Daily word, random words, and themed ones.'}</small></span>
         </button>
 
         <button className="game-card" onClick={() => navigate('/crossword')}>
@@ -123,7 +167,7 @@ function Hub() {
             <circle className="ln" pathLength="1" style={{ '--d': '.6s' }} cx="98" cy="30" r="9" stroke="#c0392b" strokeWidth="2.5" fill="none" />
             <circle cx="40" cy="30" r="5" fill="#ffd54a" /><circle cx="98" cy="30" r="5" fill="#3a7bd5" />
           </Art>
-          <span className="card-text"><b>Spot the difference</b><small>Pictures drawn on the fly. Four scenes, three levels.</small></span>
+          <span className="card-text"><b>Spot the difference</b><small>{xmas ? 'Pictures drawn on the fly, now with a Christmas scene.' : 'Pictures drawn on the fly. Four scenes, three levels.'}</small></span>
         </button>
 
         <button className="game-card" onClick={() => navigate('/bible')}>

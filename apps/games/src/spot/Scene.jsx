@@ -150,6 +150,40 @@ function Shape({ e }) {
       <path d={v ? 'M-9 -4 V-32 Q-9 -46 0 -54 Q9 -46 9 -32 V-4Z' : 'M-9 -4 V-30 Q0 -50 9 -30 V-4Z'} fill="#2d3f7a" stroke="#d8c58a" /><path d="M0 -52 V-4 M-9 -26 H9" stroke="#d8c58a" strokeWidth="1.5" />
     </g>);
     case 'bench': return (<g><rect x="-24" y="-18" width="48" height="5" rx="1" fill={c(h, 45, 40)} /><rect x="-24" y="-28" width="48" height="5" rx="1" fill={c(h, 45, 40)} /><path d="M-20 -13 V0 M20 -13 V0 M-20 -28 V-18 M20 -28 V-18" stroke="#333" strokeWidth="3" /></g>);
+    case 'xtree': return (<g>
+      <rect x="-5" y="-14" width="10" height="14" fill="#6b4a2c" />
+      <polygon points="-28,-12 0,-48 28,-12" fill="#1f6b3c" /><polygon points="-22,-34 0,-68 22,-34" fill="#2a8049" /><polygon points="-15,-54 0,-86 15,-54" fill="#37965a" />
+      <polygon points="0,-96 3,-88 11,-88 5,-83 7,-75 0,-80 -7,-75 -5,-83 -11,-88 -3,-88" fill="#ffd54a" />
+      {v ? <g><circle cx="-10" cy="-24" r="4" fill={c(h, 80, 55)} /><circle cx="12" cy="-38" r="4" fill={c(h + 120, 80, 60)} /><circle cx="-4" cy="-56" r="3.5" fill={c(h + 240, 80, 60)} /></g>
+        : <path d="M-20 -22 Q0 -34 20 -22 M-13 -42 Q0 -50 13 -42" stroke={c(h, 85, 62)} strokeWidth="3.5" fill="none" strokeLinecap="round" />}
+    </g>);
+    case 'gift': return (<g>
+      <rect x="-18" y="-26" width="36" height="26" fill={c(h, 70, 48)} stroke="#0003" />
+      <rect x="-3.5" y="-26" width="7" height="26" fill="#f6e7a8" />
+      {v ? <rect x="-18" y="-16" width="36" height="6" fill="#f6e7a8" /> : null}
+      <path d="M0 -26 Q-14 -42 -6 -32 Q0 -28 0 -26 Q0 -28 6 -32 Q14 -42 0 -26Z" fill="#f6e7a8" stroke="#0002" />
+    </g>);
+    case 'candycane': return (<g>
+      <path d="M0 0 V-34 A10 10 0 0 1 20 -34" stroke="#fff" strokeWidth="8" fill="none" strokeLinecap="round" />
+      <path d="M0 0 V-34 A10 10 0 0 1 20 -34" stroke="#d6282f" strokeWidth="8" fill="none" strokeLinecap="round" strokeDasharray="5 6" />
+    </g>);
+    case 'wreath': return (<g>
+      <circle cy="-22" r="19" fill="none" stroke="#1f7a43" strokeWidth="11" />
+      <circle cy="-22" r="19" fill="none" stroke="#2e9a5a" strokeWidth="4" strokeDasharray="3 5" />
+      {(v ? [[-12, -34], [10, -36], [16, -20], [-6, -6]] : [[-13, -34], [12, -34], [0, -4]]).map(([x, y], i) => <circle key={i} cx={x} cy={y} r="3.5" fill={c(h, 85, 50)} />)}
+      <path d="M-7 -41 L0 -37 L7 -41 L0 -45Z" fill="#d6282f" />
+    </g>);
+    case 'stocking': return (<g>
+      <path d="M-8 -40 H10 V-14 Q10 -4 20 -2 Q22 6 8 6 Q-8 6 -8 -8Z" fill="#c72b32" stroke="#0002" />
+      <rect x="-10" y="-46" width="22" height="9" rx="4" fill="#fff" />
+      <path d="M-8 -16 H10" stroke="#fff" strokeWidth="3" />
+    </g>);
+    case 'sleigh': return (<g>
+      <path d="M-24 -4 Q-30 -22 -14 -20 H20 Q26 -20 24 -8 Q20 2 -10 2Z" fill="#b82a30" stroke="#0003" />
+      <path d="M-28 6 H26 Q34 6 32 -4" stroke="#e8c14a" strokeWidth="3" fill="none" strokeLinecap="round" />
+      <circle cx="-4" cy="-28" r="7" fill="#d6282f" /><circle cx="-4" cy="-37" r="3.5" fill="#fff" />
+      <path d="M26 -8 H46 l6 -6 m-6 6 l6 6" stroke="#8a6a40" strokeWidth="2" fill="none" />
+    </g>);
     default: return null;
   }
 }

@@ -139,3 +139,33 @@ input.blank.ok{border-color:#6fbf7a;color:#a9e0b0}input.blank.bad{border-color:#
 @media(max-width:520px){.match-cols{gap:8px}.verse-text{font-size:1.25rem}.stat-row b{font-size:1.4rem}}
 .stat-row b,.tick{font-family:'EB Garamond',serif;font-weight:600;font-variant-numeric:lining-nums}
 .stat-row b{font-size:1.5rem}
+
+/* ---------- Christmas view ---------- */
+.xmas-toggle{display:inline-flex;align-items:center;gap:10px;margin:10px auto 0;min-height:44px;padding:6px 16px 6px 8px;border-radius:999px;font-size:.98rem}
+.xmas-toggle .track{position:relative;width:44px;height:24px;border-radius:999px;background:rgba(255,255,255,.14);transition:background .2s}
+.xmas-toggle .knob{position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:var(--paper);transition:transform .2s}
+.xmas-toggle.on .track{background:#2e9a5a}
+.xmas-toggle.on .knob{transform:translateX(20px)}
+.hub-head{display:flex;flex-direction:column;align-items:center}
+.hub-head .small{margin-top:8px;max-width:34ch}
+
+.snow{position:fixed;inset:0;z-index:5;pointer-events:none;overflow:hidden}
+.snow i{position:absolute;top:-10px;border-radius:50%;background:#fff;opacity:.8;animation:snowfall linear infinite}
+@keyframes snowfall{to{transform:translate(var(--drift),calc(100dvh + 20px))}}
+@media(prefers-reduced-motion:reduce){.snow i{animation:none;top:calc(var(--drift) * 4 + 50%)}}
+
+:root[data-xmas]{
+  --leather:#1b0d12; --leather2:#3a1620; --paper:#f6efe4; --ink:#2a1418;
+  --gold:#f2c76b; --gold-d:#b8892e; --oxblood:#b3262d; --line:rgba(242,199,107,.38);
+  --muted:#cdb7a6;
+}
+html[data-xmas]{background:#0f0709}
+:root[data-xmas] body{background:radial-gradient(ellipse at 50% 0%,rgba(80,200,120,.14),transparent 55%),radial-gradient(ellipse at center,var(--leather2) 0%,var(--leather) 70%,#0f0709 100%) fixed}
+:root[data-xmas] .game-card,:root[data-xmas] .pack-card.xmas-card,:root[data-xmas] .feature-card:not(.ink){border-color:#2e9a5a}
+:root[data-xmas] .game-card{box-shadow:inset 0 0 0 1px rgba(224,71,76,.35)}
+:root[data-xmas] button.primary{background:#c8282f;border-color:#c8282f;color:#fff}
+:root[data-xmas] button.primary:hover{background:#dd3a41}
+:root[data-xmas] .seg button.on{background:#2e9a5a;color:#fff}
+:root[data-xmas] .dialog-actions .primary{background:#1f7a43;border-color:#1f7a43;color:#fff}
+.pack-card.xmas-card{border-color:#2e9a5a;background:linear-gradient(135deg,rgba(200,40,47,.18),rgba(46,154,90,.14))}
+.hat{pointer-events:none}
