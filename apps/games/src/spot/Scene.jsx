@@ -25,7 +25,8 @@ function Shape({ e }) {
       {Array.from({ length: v ? 12 : 8 }, (_, i) => <line key={i} x1="0" y1="-26" x2="0" y2="-38" stroke={c(h, 95, 55)} strokeWidth="4" strokeLinecap="round" transform={`rotate(${(i * 360) / (v ? 12 : 8)})`} />)}
       <circle r="20" fill={c(h, 95, 62)} />
     </g>);
-    case 'moon': return <path d="M0 -22 A22 22 0 1 0 0 22 A16 16 0 1 1 0 -22Z" fill="#fdf3c4" />;
+    // The inner arc's radius must be at least 22 (half the 44px chord), or it collapses into the outer arc and the moon has no area.
+    case 'moon': return <path d="M0 -22 A22 22 0 1 0 0 22 A30 30 0 0 1 0 -22Z" fill="#fdf3c4" />;
     case 'star': return <polygon points="0,-12 3.5,-4 12,-3.5 5.5,2.5 7.5,11 0,6.5 -7.5,11 -5.5,2.5 -12,-3.5 -3.5,-4" fill="#ffe9a0" />;
     case 'bird': return <path d="M-16 0 Q-8 -12 0 0 Q8 -12 16 0" fill="none" stroke="#2a2f45" strokeWidth="3" strokeLinecap="round" />;
     case 'bat': return <path d="M-20 -4 Q-12 -16 -4 -4 L0 -10 L4 -4 Q12 -16 20 -4 Q10 0 0 8 Q-10 0 -20 -4Z" fill="#14172b" />;
