@@ -1,0 +1,65 @@
+/* Solitaire: the board and the cards. Shared pieces (bar, buttons, dialogs) are in ../styles.css. */
+
+/* ---- Board ---- */
+.board { position: relative; user-select: none; -webkit-user-select: none; touch-action: manipulation; }
+
+.slot, .card { position: absolute; left: 0; top: 0; border-radius: calc(var(--cw) * .09); }
+
+.slot { border: 1.5px solid rgba(255, 255, 255, .18); background: rgba(0, 0, 0, .1); }
+.stock-slot { cursor: pointer; display: grid; place-items: center; padding: 0; }
+.recycle { font-size: calc(var(--cw) * .5); opacity: .55; }
+.found-slot::after {
+  content: attr(data-suit);
+  position: absolute; inset: 0; display: grid; place-items: center;
+  font-size: calc(var(--cw) * .45); color: rgba(255, 255, 255, .18);
+}
+
+.card {
+  padding: 0;
+  border: none;
+  cursor: pointer;
+  transition: transform .2s cubic-bezier(.2, .7, .3, 1);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, .35);
+}
+.card.up { touch-action: none; -webkit-touch-callout: none; }
+.card.dragging { transition: none; cursor: grabbing; box-shadow: 0 10px 22px rgba(0, 0, 0, .45); }
+.card:focus-visible { outline: 3px solid var(--gold); outline-offset: 1px; }
+
+.card.down {
+  background:
+    repeating-linear-gradient(45deg, transparent 0 5px, rgba(255, 255, 255, .09) 5px 6px),
+    repeating-linear-gradient(-45deg, transparent 0 5px, rgba(255, 255, 255, .09) 5px 6px),
+    linear-gradient(var(--back-b), var(--back-a));
+  border: calc(var(--cw) * .05) solid var(--cream);
+}
+
+.card.up { background: var(--cream); color: var(--ink); border: 1px solid rgba(0, 0, 0, .18); }
+.card.red { color: var(--red); }
+
+.corner {
+  position: absolute;
+  top: calc(var(--cw) * .04);
+  left: calc(var(--cw) * .07);
+  display: flex;
+  align-items: baseline;
+  gap: 1px;
+  font-weight: 700;
+  font-size: calc(var(--cw) * .3);
+  line-height: 1;
+  letter-spacing: -.04em;
+}
+.corner i { font-style: normal; font-size: .85em; }
+.pip {
+  position: absolute;
+  inset: 32% 0 0 0;
+  display: grid;
+  place-items: center;
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: calc(var(--cw) * .55);
+  line-height: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .card { transition: none; }
+}
+

@@ -1,0 +1,42 @@
+/* Mahjong: the table and the tiles. Shared pieces (bar, buttons, dialogs) are in ../styles.css. */
+
+.table { display: flex; justify-content: center; user-select: none; -webkit-user-select: none; touch-action: manipulation; }
+.tiles { position: relative; }
+
+.tile {
+  position: absolute;
+  left: 0; top: 0;
+  padding: 0;
+  border: 1px solid #d8c8a2;
+  border-radius: calc(var(--w) * .12);
+  background: linear-gradient(160deg, #fffaf0, #f3e9d2);
+  box-shadow:
+    calc(var(--d) * .5) calc(var(--d) * .5) 0 #e6d6b0,
+    var(--d) var(--d) 0 #b9a57d,
+    calc(var(--d) + 1px) calc(var(--d) + 1px) 3px rgba(0, 0, 0, .35);
+  cursor: pointer;
+  transition: opacity .25s, scale .25s, filter .15s;
+}
+.tile svg { display: block; width: 100%; height: 100%; pointer-events: none; }
+
+/* Tiles that can not be played yet are a little darker, so the free ones stand out. */
+.tile.blocked { filter: brightness(.8) saturate(.85); cursor: default; }
+
+.tile.selected { background: linear-gradient(160deg, #fff4c4, #f6d878); border-color: #c99a1e; }
+.tile.selected::after, .tile.hint::after {
+  content: '';
+  position: absolute; inset: -3px;
+  border-radius: inherit;
+  border: 3px solid #e8a91e;
+  pointer-events: none;
+}
+.tile.hint::after { border-color: #4fc3f7; animation: pulse 1s infinite alternate; }
+@keyframes pulse { from { opacity: .35; } }
+
+.tile.leaving { opacity: 0; scale: .8; pointer-events: none; }
+.tile:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .tile { transition: none; }
+  .tile.hint::after { animation: none; }
+}

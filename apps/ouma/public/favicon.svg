@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <rect width="512" height="512" fill="#14402c"/>
+  <g transform="rotate(-12 256 300)">
+    <rect x="132" y="108" width="196" height="276" rx="22" fill="#b3292f" stroke="#fbf7ec" stroke-width="12"/>
+  </g>
+  <g transform="rotate(8 256 300)">
+    <rect x="196" y="124" width="196" height="276" rx="22" fill="#fbf7ec" stroke="#0f3826" stroke-opacity=".25" stroke-width="4"/>
+    <text x="222" y="190" font-family="Georgia, serif" font-weight="700" font-size="58" fill="#1c1c1c">A</text>
+    <path d="M294 212c-20 30-52 46-52 72a26 26 0 0 0 44 18l-8 34h32l-8-34a26 26 0 0 0 44-18c0-26-32-42-52-72z" fill="#1c1c1c"/>
+  </g>
+</svg>
