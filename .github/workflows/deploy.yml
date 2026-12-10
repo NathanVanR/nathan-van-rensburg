@@ -27,6 +27,7 @@ jobs:
             apps/games/package-lock.json
             apps/impostor/package-lock.json
             apps/teleprompter/package-lock.json
+            apps/solitaire/package-lock.json
       - name: Test and build the games app
         working-directory: apps/games
         run: |
@@ -45,6 +46,12 @@ jobs:
           npm ci
           npm test
           npm run build
+      - name: Test and build solitaire
+        working-directory: apps/solitaire
+        run: |
+          npm ci
+          npm test
+          npm run build
       - name: Assemble the site
         run: |
           mkdir _site
@@ -52,6 +59,7 @@ jobs:
           cp -r apps/games/dist _site/games
           cp -r apps/impostor/dist _site/impostor
           cp -r apps/teleprompter/dist _site/teleprompter
+          cp -r apps/solitaire/dist _site/solitaire
       - uses: actions/upload-pages-artifact@v3
         with:
           path: _site
