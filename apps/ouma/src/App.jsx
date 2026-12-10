@@ -3,7 +3,7 @@ import Solitaire from './solitaire/Solitaire.jsx';
 import Mahjong from './mahjong/Mahjong.jsx';
 import { isDecember } from './shared/util.js';
 
-/* The Speel Kamer: a list of games, each on its own hash route (#/solitaire, #/mahjong).
+/* The Speelkamer: a list of games, each on its own hash route (#/solitaire, #/mahjong).
    To add a game, add its folder under src/, a route below, and a card in GAMES. */
 
 const useRoute = () => {
@@ -66,7 +66,7 @@ export default function App() {
 
   return (
     <div className="hub">
-      <h1>Speel Kamer</h1>
+      <h1>Speelkamer</h1>
       <p className="lead">{isDecember() ? 'Geseënde Kersfees! Kies ’n speletjie.' : 'Kies ’n speletjie.'}</p>
       <div className="game-list">
         {GAMES.map(g => (
