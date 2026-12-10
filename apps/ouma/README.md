@@ -1,4 +1,4 @@
-# Speel Kamer
+# Speelkamer
 
 A small games room in Afrikaans, served at natevr.net/ouma/. React and Vite, no backend. It is separate from the
 games room at /games. Each game lives in its own folder under `src/` and has its own hash route.

@@ -13,8 +13,8 @@ export default defineConfig({
       registerType: 'autoUpdate',
       includeAssets: ['favicon.svg', 'apple-touch-icon.png'],
       manifest: {
-        name: 'Speel Kamer',
-        short_name: 'Speel Kamer',
+        name: 'Speelkamer',
+        short_name: 'Speelkamer',
         description: 'Solitaire en Mahjong. Werk ook sonder internet.',
         lang: 'af',
         start_url: './',

@@ -1,11 +1,11 @@
 import { fmtTime, plural } from './util.js';
 
-/* The strip at the top of every game: back to the Speel Kamer, the game's name and deal, moves and time. */
+/* The strip at the top of every game: back to the Speelkamer, the game's name and deal, moves and time. */
 export default function GameBar({ title, sub, moves, movesLabel = ['skuif', 'skuiwe'], time, onExit }) {
   return (
     <header className="bar">
       <div className="left">
-        <button className="back" onClick={onExit} aria-label="Terug na die Speel Kamer">←</button>
+        <button className="back" onClick={onExit} aria-label="Terug na die Speelkamer">←</button>
         <div className="title">
           <h1>{title}</h1>
           <small>{sub}</small>

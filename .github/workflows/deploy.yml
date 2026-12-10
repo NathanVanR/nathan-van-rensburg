@@ -46,7 +46,7 @@ jobs:
           npm ci
           npm test
           npm run build
-      - name: Test and build the Speel Kamer
+      - name: Test and build the Speelkamer
         working-directory: apps/ouma
         run: |
           npm ci
