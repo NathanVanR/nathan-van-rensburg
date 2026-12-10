@@ -1,3 +1,5 @@
+import { rng } from '../shared/random.js';
+
 /* Klondike rules. Pure functions: every move returns a new state, or null when it is not legal.
 
    A card is { id, s, r, up }: suit s is 0-3 (spades, hearts, diamonds, clubs), rank r is 1-13.
@@ -5,29 +7,15 @@
    Piles are arrays with the top card last. */
 
 export const SUITS = ['♠', '♥', '♦', '♣'];
-export const SUIT_NAMES = ['spades', 'hearts', 'diamonds', 'clubs'];
+export const SUIT_NAMES = ['skoppens', 'harte', 'ruitens', 'klawers'];
 export const RANKS = ['', 'A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K'];
-const RANK_NAMES = ['', 'ace', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'jack', 'queen', 'king'];
+const RANK_NAMES = ['', 'aas', 'twee', 'drie', 'vier', 'vyf', 'ses', 'sewe', 'agt', 'nege', 'tien', 'boer', 'vrou', 'heer'];
 
 export const isRed = c => c.s === 1 || c.s === 2;
-export const cardName = c => `${RANK_NAMES[c.r]} of ${SUIT_NAMES[c.s]}`;
+export const cardName = c => `${SUIT_NAMES[c.s]} ${RANK_NAMES[c.r]}`;
 const top = pile => pile[pile.length - 1];
 
-/* Small seeded generator (mulberry32), so a seed always deals the same game. */
-export function rng(seed) {
-  let a = seed >>> 0;
-  return () => {
-    a = (a + 0x6d2b79f5) >>> 0;
-    let t = a;
-    t = Math.imul(t ^ (t >>> 15), t | 1);
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
-
-export const randomSeed = () => Math.floor(Math.random() * 2 ** 31);
-/* The daily deal: the same seed for everyone on the same calendar day, e.g. 20261210. */
-export const dailySeed = (d = new Date()) => d.getFullYear() * 10000 + (d.getMonth() + 1) * 100 + d.getDate();
+export { randomSeed, dailySeed } from '../shared/random.js';
 
 export function deal(seed, draw = 1) {
   const random = rng(seed);

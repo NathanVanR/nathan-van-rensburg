@@ -1,24 +1,19 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   SUITS, RANKS, isRed, cardName, deal, move, drawStock, destinations, pick,
-  isWon, canAutoFinish, autoStep, isStuck, randomSeed, dailySeed
+  isWon, canAutoFinish, autoStep, isStuck
 } from './engine.js';
+import { randomSeed, dailySeed, isDailySeed } from '../shared/random.js';
+import { load as loadAll, save as saveAll, isDecember, fmtTime, fmtDaily, plural } from '../shared/util.js';
+import GameBar from '../shared/GameBar.jsx';
+import './solitaire.css';
 
-/* Storage is a convenience: it can be missing or full, so every call is guarded. */
-const load = (k, d) => { try { const v = localStorage.getItem('solitaire.' + k); return v ? JSON.parse(v) : d; } catch { return d; } };
-const save = (k, v) => { try { localStorage.setItem('solitaire.' + k, JSON.stringify(v)); } catch { /* ignore */ } };
-
-const isDecember = () => new Date().getMonth() === 11;
-const fmtTime = s => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
-const fmtDaily = seed => {
-  const d = new Date(Math.floor(seed / 10000), Math.floor(seed / 100) % 100 - 1, seed % 100);
-  return d.toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
-};
-const isDailySeed = seed => seed >= 20000101 && seed <= 29991231;
+const load = (k, d) => loadAll('solitaire.' + k, d);
+const save = (k, v) => saveAll('solitaire.' + k, v);
 
 const MAX_UNDO = 300;
 
-export default function App() {
+export default function Solitaire({ onExit }) {
   const [draw, setDraw] = useState(() => load('draw', 1));
   const [game, setGame] = useState(() => load('game', null) || deal(dailySeed(), load('draw', 1)));
   const [elapsed, setElapsed] = useState(() => load('elapsed', 0));
@@ -36,7 +31,6 @@ export default function App() {
   useEffect(() => save('game', game), [game]);
   useEffect(() => save('elapsed', elapsed), [elapsed]);
   useEffect(() => save('draw', draw), [draw]);
-  useEffect(() => { document.documentElement.toggleAttribute('data-xmas', isDecember()); }, []);
 
   // The clock runs from the first move until the game is won, and only while the page is visible.
   useEffect(() => {
@@ -154,52 +148,42 @@ export default function App() {
   });
 
   const today = dailySeed();
-  const label = isDailySeed(game.seed) ? (game.seed === today ? 'Daily deal' : 'Deal of ' + fmtDaily(game.seed)) : 'Game ' + game.seed;
+  const label = isDailySeed(game.seed) ? (game.seed === today ? 'Vandag se spel' : 'Spel van ' + fmtDaily(game.seed)) : 'Spel ' + game.seed;
 
   return (
-    <div className="app">
-      <header className="bar">
-        <div className="title">
-          <h1>Solitaire</h1>
-          <small>{label} · draw {game.draw}</small>
-        </div>
-        <div className="stats" aria-live="off">
-          <span><b>{game.moves}</b> moves</span>
-          <span><b>{fmtTime(elapsed)}</b></span>
-        </div>
-      </header>
+    <div className="app solitaire">
+      <GameBar title="Solitaire" sub={`${label} · trek ${game.draw}`} moves={game.moves} time={elapsed} onExit={onExit} />
 
       <Board game={game} onStock={onStock} onCard={onCard} onDrop={onDrop} shake={shake} moved={moved} />
 
       {autoReady && !finishing && (
-        <div className="float"><button className="primary" onClick={() => setFinishing(true)}>Finish the game</button></div>
+        <div className="float"><button className="primary" onClick={() => setFinishing(true)}>Speel klaar</button></div>
       )}
       {stuck && !won && (
-        <div className="float note">No moves left. <button onClick={undo} disabled={!history.length}>Undo</button></div>
+        <div className="float note">Geen skuiwe oor nie. <button onClick={undo} disabled={!history.length}>Ontdoen</button></div>
       )}
 
       <nav className="tools">
-        <button onClick={() => confirm('new', () => newGame(randomSeed()))}>{armed === 'new' ? 'Sure?' : 'New game'}</button>
+        <button onClick={() => confirm('new', () => newGame(randomSeed()))}>{armed === 'new' ? 'Seker?' : 'Nuwe spel'}</button>
         <button onClick={() => confirm('daily', () => newGame(today))} disabled={game.seed === today && game.moves === 0}>
-          {armed === 'daily' ? 'Sure?' : 'Daily deal'}
+          {armed === 'daily' ? 'Seker?' : 'Vandag s\'n'}
         </button>
         <button onClick={() => confirm('draw', () => { const d = draw === 1 ? 3 : 1; setDraw(d); newGame(game.seed, d); })}
-          title="Restarts this deal with the other draw">
-          {armed === 'draw' ? 'Restart?' : `Draw ${draw === 1 ? 3 : 1}`}
+          title="Begin hierdie spel oor met die ander trek">
+          {armed === 'draw' ? 'Oor begin?' : `Trek ${draw === 1 ? 3 : 1}`}
         </button>
-        <button onClick={undo} disabled={!history.length || finishing}>Undo</button>
+        <button onClick={undo} disabled={!history.length || finishing}>Ontdoen</button>
       </nav>
 
-      <footer className="foot"><a href="/">natevr.net</a><a href="/games/">Games room</a></footer>
-
       {won && (
-        <div className="win" role="dialog" aria-label="You won">
+        <div className="win" role="dialog" aria-label="Jy het gewen">
           <div className="win-card">
-            <h2>{isDecember() ? 'Merry Christmas, you won!' : 'You won!'}</h2>
-            <p>{game.moves} moves in {fmtTime(elapsed)}, drawing {game.draw}.</p>
+            <h2>{isDecember() ? 'Geseënde Kersfees, jy het gewen!' : 'Jy het gewen!'}</h2>
+            <p>{plural(game.moves, 'skuif', 'skuiwe')} in {fmtTime(elapsed)}, met trek {game.draw}.</p>
             <div className="row">
-              <button className="primary" onClick={() => newGame(randomSeed())}>New game</button>
-              {game.seed !== today && <button onClick={() => newGame(today)}>Daily deal</button>}
+              <button className="primary" onClick={() => newGame(randomSeed())}>Nuwe spel</button>
+              {game.seed !== today && <button onClick={() => newGame(today)}>Vandag s'n</button>}
+              <button onClick={onExit}>Terug</button>
             </div>
           </div>
         </div>
@@ -220,7 +204,7 @@ function Board({ game, onStock, onCard, onDrop, shake, moved }) {
     const el = ref.current;
     const measure = () => {
       const r = el.getBoundingClientRect();
-      setBox({ w: r.width, h: Math.max(320, innerHeight - r.top - 112) });
+      setBox({ w: r.width, h: Math.max(320, innerHeight - r.top - 96) });
     };
     measure();
     const ro = new ResizeObserver(measure);
@@ -319,7 +303,7 @@ function Board({ game, onStock, onCard, onDrop, shake, moved }) {
   return (
     <main className="board" ref={ref} style={{ height: boardH, '--cw': cw + 'px' }}>
       <button className="slot stock-slot" style={{ width: cw, height: ch }} onClick={onStock}
-        aria-label={game.stock.length ? 'Draw from the stock' : 'Turn the waste back over'}>
+        aria-label={game.stock.length ? 'Trek van die pak' : 'Draai die kaarte weer om'}>
         {!game.stock.length && game.waste.length > 0 && <span className="recycle">↻</span>}
       </button>
       {slot(colX(1), 0, 'waste-slot')}
@@ -341,7 +325,7 @@ function Board({ game, onStock, onCard, onDrop, shake, moved }) {
           onPointerUp={src && active ? onUp : undefined}
           onPointerCancel={src && active ? onCancel : undefined}
           tabIndex={active || !src ? 0 : -1}
-          aria-label={c.up ? cardName(c) : 'Face-down card'}
+          aria-label={c.up ? cardName(c) : 'Omgekeerde kaart'}
         >
           {c.up && (
             <>

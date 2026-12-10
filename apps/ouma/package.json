@@ -1,5 +1,5 @@
 {
-  "name": "solitaire",
+  "name": "ouma",
   "private": true,
   "version": "0.1.0",
   "type": "module",
@@ -7,7 +7,7 @@
     "dev": "vite --port 5602",
     "build": "vite build",
     "preview": "vite preview --port 5602",
-    "test": "node --test src/engine.test.js"
+    "test": "node --test src/solitaire/engine.test.js src/mahjong/engine.test.js"
   },
   "dependencies": {
     "react": "^19.3.1",

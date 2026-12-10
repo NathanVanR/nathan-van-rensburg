@@ -2,8 +2,8 @@ import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
 
-// Relative base: the same build works at natevr.net/solitaire/ and on a local preview.
-// The service worker's scope is /solitaire/, so it never touches the games room's.
+// Relative base: the same build works at natevr.net/ouma/ and on a local preview.
+// The service worker's scope is /ouma/, so it never touches the games room's.
 export default defineConfig({
   base: './',
   plugins: [
@@ -13,9 +13,10 @@ export default defineConfig({
       registerType: 'autoUpdate',
       includeAssets: ['favicon.svg', 'apple-touch-icon.png'],
       manifest: {
-        name: 'Solitaire',
-        short_name: 'Solitaire',
-        description: 'Klondike solitaire. Tap or drag cards. Works offline.',
+        name: 'Speel Kamer',
+        short_name: 'Speel Kamer',
+        description: 'Solitaire en Mahjong. Werk ook sonder internet.',
+        lang: 'af',
         start_url: './',
         scope: './',
         display: 'standalone',
