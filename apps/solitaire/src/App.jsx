@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
-  SUITS, RANKS, isRed, cardName, deal, move, drawStock, destinations,
+  SUITS, RANKS, isRed, cardName, deal, move, drawStock, destinations, pick,
   isWon, canAutoFinish, autoStep, isStuck, randomSeed, dailySeed
 } from './engine.js';
 
@@ -118,6 +118,16 @@ export default function App() {
     commit(next);
   };
 
+  // A drag ends over a pile: make the move if it is legal. Returns whether it was.
+  const onDrop = (src, dst) => {
+    if (finishing) return false;
+    const next = move(game, src, dst);
+    if (!next) return false;
+    lastTap.current = null;
+    commit(next);
+    return true;
+  };
+
   // Auto finish: send the cards home one at a time so it can be watched.
   useEffect(() => {
     if (!finishing) return;
@@ -159,7 +169,7 @@ export default function App() {
         </div>
       </header>
 
-      <Board game={game} onStock={onStock} onCard={onCard} shake={shake} moved={moved} />
+      <Board game={game} onStock={onStock} onCard={onCard} onDrop={onDrop} shake={shake} moved={moved} />
 
       {autoReady && !finishing && (
         <div className="float"><button className="primary" onClick={() => setFinishing(true)}>Finish the game</button></div>
@@ -200,9 +210,11 @@ export default function App() {
 
 /* All 52 cards live in one layer, positioned absolutely, so a move is just a change of position and the
    browser animates it. Columns squeeze their fan when they would run off the bottom of the screen. */
-function Board({ game, onStock, onCard, shake, moved }) {
+function Board({ game, onStock, onCard, onDrop, shake, moved }) {
   const ref = useRef(null);
   const [box, setBox] = useState({ w: 360, h: 640 });
+  const [drag, setDrag] = useState(null);
+  const dragRef = useRef(null);
 
   useLayoutEffect(() => {
     const el = ref.current;
@@ -238,6 +250,7 @@ function Board({ game, onStock, onCard, shake, moved }) {
   game.found.forEach((p, f) => p.forEach((c, i) => put(c, colX(3 + f), 0, 200 + i, { from: 'found', pile: f }, i === p.length - 1)));
 
   let boardH = tabY + ch;
+  const colBottom = [];
   game.tab.forEach((p, col) => {
     const down = cw * 0.15, up = cw * 0.33;
     const offsets = p.slice(0, -1).map(c => (c.up ? up : down));
@@ -249,8 +262,57 @@ function Board({ game, onStock, onCard, shake, moved }) {
       put(c, colX(col), y, 300 + i, { from: 'tab', col, idx: i }, c.up);
       if (i < offsets.length) y += offsets[i] * scale;
     });
+    colBottom[col] = y + ch;
     boardH = Math.max(boardH, y + ch);
   });
+
+  /* Dragging: press a face-up card (and whatever sits on it in a column) and move more than a few pixels.
+     On release the cards go to the legal pile they overlap most; anywhere else they slide back. A press that
+     never moves far is a tap. */
+  const pos = new Map(cards.map(k => [k.c.id, k]));
+
+  const targets = () => [
+    ...[0, 1, 2, 3].map(f => ({ dst: { to: 'found', pile: f }, x: colX(3 + f), y: 0, w: cw, h: ch })),
+    ...[0, 1, 2, 3, 4, 5, 6].map(col => ({ dst: { to: 'tab', col }, x: colX(col), y: tabY, w: cw, h: Math.max(colBottom[col], tabY + ch) - tabY }))
+  ];
+
+  const onDown = (e, c, src) => {
+    if (e.button > 0 || !pick(game, src)) { dragRef.current = { id: c.id, src, tapOnly: true, sx: e.clientX, sy: e.clientY }; return; }
+    const ids = src.from === 'tab' ? game.tab[src.col].slice(src.idx).map(k => k.id) : [c.id];
+    dragRef.current = { id: c.id, src, ids: new Set(ids), sx: e.clientX, sy: e.clientY, dx: 0, dy: 0, moving: false };
+    e.currentTarget.setPointerCapture?.(e.pointerId);
+  };
+
+  const onMoveP = e => {
+    const d = dragRef.current;
+    if (!d || d.tapOnly) return;
+    d.dx = e.clientX - d.sx;
+    d.dy = e.clientY - d.sy;
+    if (!d.moving && Math.hypot(d.dx, d.dy) < 7) return;
+    d.moving = true;
+    setDrag({ ids: d.ids, dx: d.dx, dy: d.dy });
+  };
+
+  const onUp = () => {
+    const d = dragRef.current;
+    dragRef.current = null;
+    if (!d) return;
+    if (!d.moving) { onCard(d.id, d.src); return; }
+    setDrag(null);
+    const lead = pos.get(d.id);
+    const lx = lead.x + d.dx, ly = lead.y + d.dy;
+    let best = null, bestArea = 0;
+    for (const t of targets()) {
+      const ox = Math.min(lx + cw, t.x + t.w) - Math.max(lx, t.x);
+      const oy = Math.min(ly + ch, t.y + t.h) - Math.max(ly, t.y);
+      if (ox <= 0 || oy <= 0) continue;
+      const area = ox * oy;
+      if (area > bestArea && move(game, d.src, t.dst)) { best = t; bestArea = area; }
+    }
+    if (best) onDrop(d.src, best.dst);
+  };
+
+  const onCancel = () => { dragRef.current = null; setDrag(null); };
 
   const slot = (x, y, cls, extra = {}) => <div className={'slot ' + cls} style={{ width: cw, height: ch, transform: `translate(${x}px, ${y}px)` }} {...extra} />;
 
@@ -264,12 +326,20 @@ function Board({ game, onStock, onCard, shake, moved }) {
       {[0, 1, 2, 3].map(f => <div key={'f' + f}>{slot(colX(3 + f), 0, 'found-slot', { 'data-suit': SUITS[f] })}</div>)}
       {[0, 1, 2, 3, 4, 5, 6].map(col => <div key={'t' + col}>{slot(colX(col), tabY, 'tab-slot')}</div>)}
 
-      {cards.map(({ c, x, y, z, src, active }) => (
+      {cards.map(({ c, x, y, z, src, active }) => {
+        const dragging = drag?.ids.has(c.id);
+        const tx = x + (dragging ? drag.dx : 0), ty = y + (dragging ? drag.dy : 0);
+        return (
         <button
           key={c.id}
-          className={'card' + (c.up ? ' up' : ' down') + (isRed(c) ? ' red' : '') + (shake === c.id ? ' shake' : '')}
-          style={{ width: cw, height: ch, transform: `translate(${x}px, ${y}px)`, zIndex: z + (moved.has(c.id) ? 1000 : 0) }}
-          onClick={() => (src ? (active ? onCard(c.id, src) : null) : onStock())}
+          className={'card' + (c.up ? ' up' : ' down') + (isRed(c) ? ' red' : '') + (shake === c.id ? ' shake' : '') + (dragging ? ' dragging' : '')}
+          style={{ width: cw, height: ch, transform: `translate(${tx}px, ${ty}px)`, zIndex: z + (dragging ? 2000 : moved.has(c.id) ? 1000 : 0) }}
+          // Pointer presses are handled by the drag code; a click with no pointer (Enter or Space) is the keyboard.
+          onClick={e => { if (!src) onStock(); else if (active && e.detail === 0) onCard(c.id, src); }}
+          onPointerDown={src && active ? e => onDown(e, c, src) : undefined}
+          onPointerMove={src && active ? onMoveP : undefined}
+          onPointerUp={src && active ? onUp : undefined}
+          onPointerCancel={src && active ? onCancel : undefined}
           tabIndex={active || !src ? 0 : -1}
           aria-label={c.up ? cardName(c) : 'Face-down card'}
         >
@@ -280,7 +350,8 @@ function Board({ game, onStock, onCard, shake, moved }) {
             </>
           )}
         </button>
-      ))}
+        );
+      })}
     </main>
   );
 }
