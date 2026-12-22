@@ -25,17 +25,17 @@ function candycane() {
 }
 
 function tunnel() {
-  const g = new THREE.Group(), N = 13, R = 1.7, bp = [];
+  const g = new THREE.Group(), N = 13, R = 1.7, H = 2.1, bp = []; // H stretches the arches: 3.6 m high, well over a visitor's head
   for (let i = 0; i < N; i++) {
     const z = -6 + (i / (N - 1)) * 12;
-    const a = torus(g, R, 0.07, mat(0xffffff, { emissive: 0x888888, emissiveIntensity: 0.2 }), 0, 0, z, 0, Math.PI); a.userData.arch = 1;
-    for (let k = 0; k < 14; k++) { const t = (k / 13) * Math.PI; bp.push([Math.cos(t) * (R + 0.02), Math.sin(t) * (R + 0.02), z]); }
+    const a = torus(g, R, 0.07, mat(0xffffff, { emissive: 0x888888, emissiveIntensity: 0.2 }), 0, 0, z, 0, Math.PI); a.userData.arch = 1; a.scale.y = H;
+    for (let k = 0; k < 20; k++) { const t = (k / 19) * Math.PI; bp.push([Math.cos(t) * (R + 0.02), Math.sin(t) * (R + 0.02) * H, z]); }
   }
-  bulbs.add(bp, g, 'rows', 3, 1.1, 14);
+  bulbs.add(bp, g, 'rows', 3, 1.1, 20);
   bx(g, 2.6, 0.04, 12.4, mat(0x2a2a30, { roughness: 0.4 }), 0, 0.05, 0);
   const strip = bx(g, 1.6, 0.03, 12, glowM(0xffd9a0, 0.9), 0, 0.08, 0);
   for (const z of [-6.4, 6.4]) for (const d of [-1, 1]) { cy(g, 0.12, 0.12, 2.3, mat(0xf4f0e8), d * R, 1.15, z); sp(g, 0.18, glowM(0xffd040, 2), d * R, 2.4, z); }
-  halo(g, 0xffd9a0, 6, 0, 1.2, -6.8, 0.25); halo(g, 0xffd9a0, 6, 0, 1.2, 6.8, 0.25); pool(g, 0, 0, 14, 0xff9a60, 0.3);
+  halo(g, 0xffd9a0, 6, 0, 2.2, -6.8, 0.25); halo(g, 0xffd9a0, 6, 0, 2.2, 6.8, 0.25); pool(g, 0, 0, 14, 0xff9a60, 0.3);
   return out(sayAll(g));
 }
 

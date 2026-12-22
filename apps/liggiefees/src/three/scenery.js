@@ -1,6 +1,6 @@
 // The property itself: painted ground, height-field terrain, buildings, trees, the gate and the putt-putt course.
 import * as THREE from 'three';
-import { GRID, BELT_POLYS, BOUNDARY, LAWN, EAST_LAWN, CAR_LEVELS, BANK, BUILDINGS, ROADS, ENTRANCE, PUTT, OUTSIDE, CAR_DIVIDERS, makeTrees, mulberry32, w } from '../engine/map.js';
+import { GRID, BELT_POLYS, BOUNDARY, LAWN, EAST_LAWN, CAR_LEVELS, BANK, BUILDINGS, ROADS, ENTRANCE, PUTT, OUTSIDE, CAR_DIVIDERS, SCALE, makeTrees, mulberry32, w } from '../engine/map.js';
 import { mat, glowM, T, ctex, bx, cy, sp, cone, torus, halo, pool, sayAll, bulbs, signTex, rnd } from './kit.js';
 import { tierGeo } from './models.js';
 
@@ -93,7 +93,7 @@ export function makeBuildings(site, scene) {
     const sp_ = []; for (let i = 0; i < 26; i++) { const u = i / 25, a = pl[1], b = pl[3]; sp_.push([a[0] + (b[0] - a[0]) * u, top0(site, a, b, u) + 0.1, a[1] + (b[1] - a[1]) * u]); } bulbs.add(sp_, g, 'warm', 1, 1.6); }
   // houses along the west for context
   const hr = mulberry32(21);
-  for (let i = 0; i < 26; i++) { const x = -228 + hr() * 30, z = -170 + hr() * 150, h = 3 + hr() * 1.5, wd = 8 + hr() * 5, dp = 8 + hr() * 4, y = site.terrain.heightAt(x, z);
+  for (let i = 0; i < 26; i++) { const x = (-228 + hr() * 30) * SCALE, z = (-170 + hr() * 150) * SCALE, h = 3 + hr() * 1.5, wd = 8 + hr() * 5, dp = 8 + hr() * 4, y = site.terrain.heightAt(x, z);
     const bd = bx(g, wd, h, dp, mat(0xdcd2bf, { roughness: 0.9 }), x, y + h / 2 - 0.5, z); bd.castShadow = true; const rf = new THREE.Mesh(new THREE.CylinderGeometry(0, 1, 1, 4).rotateY(Math.PI / 4), mat(hr() < 0.5 ? 0x8a3a2a : 0x555a60, { roughness: 0.7 })); rf.scale.set(wd * 0.8, 2.2, dp * 0.8); rf.position.set(x, y + h + 0.6, z); rf.castShadow = true; g.add(rf);
     if (hr() < 0.7) bx(g, 1.4, 1, 0.1, glowM(0xffc070, 0.9), x - wd / 2 - 0.06, y + 1.8, z).rotation.y = Math.PI / 2; }
   scene.add(g); return g;
@@ -146,6 +146,7 @@ export function makePutt(site, scene) {
   bulbs.add(bp, g, 'chase', 3, 1.1);
   const sign = bx(g, 7, 1.6, 0.15, new THREE.MeshStandardMaterial({ map: signTex('PUTT-PUTT', '#1a5a3a', '#fff', 512, 128), emissive: 0xffffff, emissiveMap: signTex('PUTT-PUTT', '#1a5a3a', '#fff', 512, 128), emissiveIntensity: 0.3 }), 0, 3.6, ld / 2 + 1.0); cy(g, 0.12, 0.12, 3.2, mat(0x2a2f38), -3, 1.6, ld / 2 + 1.0, 6); cy(g, 0.12, 0.12, 3.2, mat(0x2a2f38), 3, 1.6, ld / 2 + 1.0, 6);
   pool(g, 0, 0, 80, 0x80ffb0, 0.18); sayAll(g);
+  g.scale.set(SCALE, 1, SCALE); // the course shrinks with the map
   const fan = (t) => { blades.rotation.z = t * 1.2; };
   scene.add(g); return { group: g, tick: fan };
 }

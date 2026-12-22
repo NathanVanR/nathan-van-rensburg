@@ -1,10 +1,11 @@
 // Guests: they walk in from the gate, stroll between the attractions you built, and head home.
-// Walking uses a distance field per destination (breadth-first over the 2 m grid), so they go around buildings, trees and rides.
+// Where they walk is worked out in engine/walkers.js; this file says where they want to go and draws them.
 import * as THREE from 'three';
-import { ENTRANCE, PUTT } from '../engine/map.js';
+import { ENTRANCE, PUTT, SCALE } from '../engine/map.js';
 import { occupiedSet, centreOf, dims } from '../engine/game.js';
 import { ITEM } from '../engine/catalog.js';
 import { mat, rnd, glowM } from './kit.js';
+import { createNav, createRoutine, newWalker } from '../engine/walkers.js';
 
 const WEIGHT = { food: 2.2, market: 1.6, fun: 2.5, stage: 3.2, dream: 3, lights: 1.1, trees: 1.5, services: 0.4 };
 const SKIN = [0xf1c27d, 0xe0ac69, 0xc68642, 0x8d5524, 0x5c3a1e].map((c) => new THREE.Color(c));
@@ -32,70 +33,44 @@ export function createCrowd(scene, site) {
   const guests = [];
   for (let i = 0; i < MAX; i++) {
     const kid = Math.random() < 0.28;
-    guests.push({ x: 0, z: 0, h: 0, sp: rnd(1.0, 1.5), sc: kid ? 0.7 : rnd(0.92, 1.06), state: 'walk', poi: null, dwell: 0, left: 0, ph: rnd(60), off: [rnd(-1.5, 1.5), rnd(-1.5, 1.5)],
+    guests.push({ ...newWalker(), sc: kid ? 0.7 : rnd(0.92, 1.06),
       coat: COAT[(Math.random() * COAT.length) | 0], skin: SKIN[(Math.random() * SKIN.length) | 0], hat: HATC[(Math.random() * HATC.length) | 0], pants: PANTS[(Math.random() * PANTS.length) | 0], wand: Math.random() < 0.4 ? WAND[(Math.random() * WAND.length) | 0] : null });
     const g = guests[i];
     parts.torso.setColorAt(i, g.coat); parts.armL.setColorAt(i, g.coat); parts.armR.setColorAt(i, g.coat); parts.head.setColorAt(i, g.skin); parts.hat.setColorAt(i, g.hat); parts.pom.setColorAt(i, new THREE.Color(1, 1, 1)); parts.legL.setColorAt(i, g.pants); parts.legR.setColorAt(i, g.pants);
     const w = g.wand || [0, 0, 0]; wand.setColorAt(i, new THREE.Color(w[0] * 4, w[1] * 4, w[2] * 4));
   }
 
-  let walk = new Uint8Array(nx * nz), pois = [], fields = new Map(), count = 0, items = [];
-  const cellOf = (x, z) => [Math.floor((x - site.x0) / cs), Math.floor((z - site.z0) / cs)];
-  const kOf = (i, j) => j * nx + i;
-  function nearestWalk(i, j) { for (let r = 0; r < 12; r++) for (let dj = -r; dj <= r; dj++) for (let di = -r; di <= r; di++) { if (Math.max(Math.abs(di), Math.abs(dj)) !== r) continue; const a = i + di, b = j + dj; if (a >= 0 && b >= 0 && a < nx && b < nz && walk[kOf(a, b)]) return [a, b]; } return [i, j]; }
-  function field(poi) {
-    if (fields.has(poi.key)) return fields.get(poi.key);
-    const d = new Float32Array(nx * nz).fill(1e9), q = new Int32Array(nx * nz); let h = 0, t = 0; const [ci, cj] = nearestWalk(...cellOf(poi.x, poi.z)); d[kOf(ci, cj)] = 0; q[t++] = kOf(ci, cj);
-    while (h < t) { const k = q[h++], i = k % nx, j = (k / nx) | 0, nd = d[k] + 1; for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) { if (!di && !dj) continue; const a = i + di, b = j + dj; if (a < 0 || b < 0 || a >= nx || b >= nz) continue; const kk = kOf(a, b); if (!walk[kk] || d[kk] <= nd) continue; if (di && dj && (!walk[kOf(i + di, j)] || !walk[kOf(i, j + dj)])) continue; d[kk] = nd; q[t++] = kk; } }
-    fields.set(poi.key, d); return d;
-  }
+  let routine = null, count = 0;
 
   function setItems(list, state) {
-    items = list;
-    const occ = occupiedSet(site, state);
-    walk = new Uint8Array(nx * nz);
+    const occ = occupiedSet(site, state), walk = new Uint8Array(nx * nz);
     for (let k = 0; k < nx * nz; k++) walk[k] = (site.ground[k] === 1 || (site.ground[k] === 3 && site.slope[k] < 0.8)) && !occ.has(k) ? 1 : 0;
-    fields = new Map(); pois = [];
+    const pois = [];
     for (const it of state.items) {
       const def = ITEM[it.type], [cx, cz] = centreOf(site, it.type, it.ix, it.iz, it.rot), dm = dims(it.type, it.rot);
       const fw = (it.rot % 4) === 0 ? [0, 1] : (it.rot % 4) === 1 ? [1, 0] : (it.rot % 4) === 2 ? [0, -1] : [-1, 0], reach = (Math.abs(fw[0]) ? dm.w : dm.d) + 0.2; // metres from centre to front edge
       const dist = reach * cs * 0.5 + 2.2;
       if (def.cat === 'services' && def.id === 'bench') continue;
-      pois.push({ key: 'i' + it.uid, x: cx + fw[0] * dist, z: cz + fw[1] * dist, w: WEIGHT[def.cat] || 1, dwell: def.cat === 'food' ? [8, 16] : def.cat === 'stage' ? [20, 40] : [5, 12] });
+      pois.push({ x: cx + fw[0] * dist, z: cz + fw[1] * dist, face: [cx, cz], w: WEIGHT[def.cat] || 1, dwell: def.cat === 'food' ? [8, 16] : def.cat === 'stage' ? [20, 40] : [5, 12] });
     }
-    const pc = PUTT.poly.reduce((s, p) => [s[0] + p[0] / 4, s[1] + p[1] / 4], [0, 0]); pois.push({ key: 'putt', x: pc[0], z: pc[1] + 24, w: 2, dwell: [8, 18] });
-    pois.push({ key: 'lawn', x: -40, z: 30, w: 0.8, dwell: [4, 8] }, { key: 'church', x: 60, z: -110, w: 0.5, dwell: [3, 6] });
-    pois.exit = { key: 'exit', x: ENTRANCE.pos[0] + 2, z: ENTRANCE.pos[1] - 6, w: 0, dwell: [0, 0] };
-    for (const g of guests) { if (g.poi && g.poi.key !== 'exit' && !pois.some((p) => p.key === g.poi.key)) g.poi = null; }
-  }
-  const pick = () => { let s = 0; for (const p of pois) s += p.w; let r = Math.random() * s; for (const p of pois) { r -= p.w; if (r <= 0) return p; } return pois[0]; };
-  function spawn(g, scatter) {
-    if (scatter && pois.length) { const p = pois[(Math.random() * pois.length) | 0]; const [i, j] = nearestWalk(...cellOf(p.x + rnd(-6, 6), p.z + rnd(-6, 6))); const [x, z] = site.cellCentre(i, j); g.x = x; g.z = z; }
-    else { g.x = ENTRANCE.pos[0] + rnd(-2, 2) + 2; g.z = ENTRANCE.pos[1] + rnd(-2, 2) - 3; }
-    g.left = 2 + ((Math.random() * 4) | 0); g.poi = pick(); g.state = 'walk';
+    const pc = PUTT.poly.reduce((s, p) => [s[0] + p[0] / 4, s[1] + p[1] / 4], [0, 0]); pois.push({ x: pc[0], z: pc[1] + 24 * SCALE, face: pc, w: 2, dwell: [8, 18] });
+    pois.push({ x: -40 * SCALE, z: 30 * SCALE, w: 0.8, dwell: [4, 8] }, { x: 60 * SCALE, z: -110 * SCALE, w: 0.5, dwell: [3, 6] });
+    const nav = createNav({ walk, nx, nz, x0: site.x0, z0: site.z0, cs });
+    routine = createRoutine(nav, pois, { x: ENTRANCE.pos[0] + 2, z: ENTRANCE.pos[1] - 6, w: 0, dwell: [0, 0] });
+    for (const g of guests) routine.replan(g);
   }
   const hOf = (x, z) => site.terrain.heightAt(x, z);
   const M = [new THREE.Matrix4(), new THREE.Matrix4(), new THREE.Matrix4(), new THREE.Matrix4()], vv = new THREE.Vector3(), qq = new THREE.Quaternion(), one = new THREE.Vector3(1, 1, 1), ax = new THREE.Vector3(1, 0, 0), ay = new THREE.Vector3(0, 1, 0), sc = new THREE.Vector3();
   const [Mg, Mp, Mo, Mq] = M;
   const limb = (im, i, px, py, sw) => { Mp.compose(vv.set(px, py, 0), qq.setFromAxisAngle(ax, sw), one); Mo.multiplyMatrices(Mg, Mp); im.setMatrixAt(i, Mo); };
-  let inited = false;
 
   function update(t, dt) {
-    if (!pois.length) return;
-    if (!inited) { inited = true; guests.forEach((g, i) => spawn(g, i % 3 !== 0)); }
+    if (!routine) return;
     for (let i = 0; i < count; i++) {
-      const g = guests[i]; let moving = 0;
-      if (!g.poi) spawn(g, false);
-      if (g.state === 'dwell') { g.dwell -= dt; if (g.dwell <= 0) { g.left--; g.poi = g.left > 0 ? pick() : pois.exit; g.state = 'walk'; } }
-      else {
-        const d = field(g.poi), [ci, cj] = cellOf(g.x, g.z); let best = d[kOf(Math.max(0, Math.min(nx - 1, ci)), Math.max(0, Math.min(nz - 1, cj)))] ?? 1e9, bi = ci, bj = cj;
-        if (best >= 1e9) { if (!walk[kOf(Math.max(0, Math.min(nx - 1, ci)), Math.max(0, Math.min(nz - 1, cj)))]) { const [a, b] = nearestWalk(ci, cj); const [x, z] = site.cellCentre(a, b); g.x = x; g.z = z; } }
-        for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) { const a = ci + di, b = cj + dj; if (a < 0 || b < 0 || a >= nx || b >= nz) continue; const v = d[kOf(a, b)]; if (v < best) { best = v; bi = a; bj = b; } }
-        const [tx0, tz0] = site.cellCentre(bi, bj), tx = tx0 + g.off[0] * 0.3, tz = tz0 + g.off[1] * 0.3, dx = tx - g.x, dz = tz - g.z, L = Math.hypot(dx, dz) || 1;
-        if (best <= 1 || (best >= 1e9 && L < 0.5)) { if (g.poi === pois.exit) { spawn(g, false); } else { g.state = 'dwell'; g.dwell = rnd(g.poi.dwell[0], g.poi.dwell[1]); } }
-        else { const st = Math.min(L, g.sp * dt); g.x += (dx / L) * st; g.z += (dz / L) * st; const target = Math.atan2(dx, dz); let dh = target - g.h; dh = Math.atan2(Math.sin(dh), Math.cos(dh)); g.h += dh * Math.min(1, dt * 6); moving = 1; }
-      }
-      const s = g.sc, ph = t * g.sp * 6.5 + i, swing = moving ? Math.sin(ph) * 0.55 : 0, bob = moving ? Math.abs(Math.sin(ph)) * 0.025 : 0, y = hOf(g.x, g.z);
+      const g = guests[i];
+      routine.step(g, dt);
+      const moving = g.state === 'walk' || g.state === 'leaving';
+      const s = g.sc * g.fade, ph = t * g.sp * 6.5 + i, swing = moving ? Math.sin(ph) * 0.55 : 0, bob = moving ? Math.abs(Math.sin(ph)) * 0.025 : 0, y = hOf(g.x, g.z);
       Mg.compose(vv.set(g.x, y + bob * s, g.z), qq.setFromAxisAngle(ay, g.h), sc.set(s, s, s));
       parts.torso.setMatrixAt(i, Mg); parts.head.setMatrixAt(i, Mg); parts.hat.setMatrixAt(i, Mg); parts.pom.setMatrixAt(i, Mg);
       limb(parts.legL, i, -0.075, 0.56, swing); limb(parts.legR, i, 0.075, 0.56, -swing); limb(parts.armL, i, -0.19, 1.02, moving ? -swing * 0.9 : 0);

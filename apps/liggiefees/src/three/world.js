@@ -5,7 +5,7 @@ import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
-import { GRID, ENTRANCE, PUTT } from '../engine/map.js';
+import { GRID, ENTRANCE, PUTT, SCALE } from '../engine/map.js';
 import { ITEM } from '../engine/catalog.js';
 import { centreOf, cellsOf, dims, evaluate } from '../engine/game.js';
 import { initTextures, bulbs, PAL, rnd, T } from './kit.js';
@@ -57,7 +57,7 @@ export function createWorld(canvas, site, opts = {}) {
   makeBuildings(site, scene); makeTrees3D(site, scene); makeGate(site, scene); const putt = makePutt(site, scene);
   { // distant tree line so the horizon is not bare
     const g = new THREE.IcosahedronGeometry(1, 1), im = new THREE.InstancedMesh(g, new THREE.MeshStandardMaterial({ color: 0x1b3a22, roughness: 1 }), 260), m = new THREE.Matrix4();
-    for (let i = 0; i < 260; i++) { const a = rnd(6.283), r = 300 + rnd(150), s = rnd(14, 30); m.compose(new THREE.Vector3(Math.cos(a) * r - 20, -2 + s * 0.4, Math.sin(a) * r - 20), new THREE.Quaternion(), new THREE.Vector3(s, s * 1.2, s)); im.setMatrixAt(i, m); } scene.add(im); }
+    for (let i = 0; i < 260; i++) { const a = rnd(6.283), r = (300 + rnd(150)) * SCALE, s = rnd(14, 30); m.compose(new THREE.Vector3(Math.cos(a) * r - 20 * SCALE, -2 + s * 0.4, Math.sin(a) * r - 20 * SCALE), new THREE.Quaternion(), new THREE.Vector3(s, s * 1.2, s)); im.setMatrixAt(i, m); } scene.add(im); }
 
   /* items */
   const itemsRoot = new THREE.Group(); scene.add(itemsRoot);
@@ -155,7 +155,7 @@ export function createWorld(canvas, site, opts = {}) {
   new ResizeObserver(resize).observe(canvas);
 
   /* camera */
-  const cam = { x: -20, z: -10, yaw: 0, dist: 470 }, cur = { ...cam, y: 0 };
+  const cam = { x: -20 * SCALE, z: -10 * SCALE, yaw: 0, dist: 470 * SCALE }, cur = { ...cam, y: 0 };
   let mode = 'build';
   const minX = GRID.x0 + 30, maxX = GRID.x0 + GRID.nx * GRID.cs - 30, minZ = GRID.z0 + 30, maxZ = GRID.z0 + GRID.nz * GRID.cs - 30;
   const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
@@ -179,7 +179,7 @@ export function createWorld(canvas, site, opts = {}) {
     let curP = start.p, rest = pool_.slice();
     while (rest.length && stops.length < 12) { rest.sort((a, b) => Math.hypot(a.x - curP[0], a.z - curP[1]) - Math.hypot(b.x - curP[0], b.z - curP[1])); const n = rest.shift(), d = ITEM[n.it.type], dm = dims(n.it.type, n.it.rot), reach = Math.max(dm.w, dm.d) * GRID.cs * 0.5 + 6, ang = n.it.rot * Math.PI / 2 + rnd(-0.4, 0.4);
       const sx = n.x + Math.sin(ang) * reach, sz = n.z + Math.cos(ang) * reach; stops.push({ p: [sx, sz], look: [n.x, n.z], lookY: Math.min(6, 1 + dm.w * 0.5), name: d.name, dwell: 5 }); curP = [sx, sz]; }
-    if (stops.length < 3) { const pc = PUTT.poly.reduce((s, p) => [s[0] + p[0] / 4, s[1] + p[1] / 4], [0, 0]); stops.push({ p: [pc[0] - 5, pc[1] + 30], look: pc, lookY: 1.5, name: 'The putt-putt course', dwell: 5 }, { p: [-60, 20], look: [-60, -40], lookY: 3, name: 'The lawn', dwell: 5 }, { p: [10, -75], look: [40, -125], lookY: 5, name: 'The church and school hall', dwell: 5 }); }
+    if (stops.length < 3) { const pc = PUTT.poly.reduce((s, p) => [s[0] + p[0] / 4, s[1] + p[1] / 4], [0, 0]); stops.push({ p: [pc[0] - 5, pc[1] + 30 * SCALE], look: pc, lookY: 1.5, name: 'The putt-putt course', dwell: 5 }, { p: [-60 * SCALE, 20 * SCALE], look: [-60 * SCALE, -40 * SCALE], lookY: 3, name: 'The lawn', dwell: 5 }, { p: [10 * SCALE, -75 * SCALE], look: [40 * SCALE, -125 * SCALE], lookY: 5, name: 'The church and school hall', dwell: 5 }); }
     let tt = 0; stops.forEach((s, i) => { const prev = i ? stops[i - 1] : { p: gate }, L = Math.hypot(s.p[0] - prev.p[0], s.p[1] - prev.p[1]); s.travel = i ? Math.max(3, L / 2.6) : 0; s.t0 = tt; tt += s.travel; s.t1 = tt; tt += s.dwell; s.end = tt; });
     return { stops, total: tt };
   }
@@ -268,7 +268,7 @@ export function createWorld(canvas, site, opts = {}) {
     syncItems, setPath, setPaused(v) { paused = v; }, setGhost, setSelected, setQuality, get quality() { return quality; }, get fps() { return fps; }, scene, camera, renderer, crowd, site,
     setFireworks(v) { fwOn = v; }, burst: () => burst(fw[0]),
     setMode(m) { mode = m; paused = false; if (m === 'walk') { route = buildRoute(); walkT = 0; lastStop = -1; heading = null; pathRoot.visible = false; walkLook = walkPitch = 0; camera.fov = 62; camera.near = 0.3; } else { pathRoot.visible = true; camera.fov = 40; camera.near = 1.5; } camera.updateProjectionMatrix(); },
-    home() { const asp = camera.aspect; cam.x = asp < 0.8 ? -45 : -20; cam.z = asp < 0.8 ? -5 : -10; cam.dist = asp < 0.8 ? 300 : asp < 1.3 ? 420 : 470; cam.yaw = 0; },
+    home() { const asp = camera.aspect; cam.x = (asp < 0.8 ? -45 : -20) * SCALE; cam.z = (asp < 0.8 ? -5 : -10) * SCALE; cam.dist = (asp < 0.8 ? 300 : asp < 1.3 ? 420 : 470) * SCALE; cam.yaw = 0; },
     focus(x, z, dist) { cam.x = clamp(x, minX, maxX); cam.z = clamp(z, minZ, maxZ); if (dist) cam.dist = dist; },
     zoom(f) { cam.dist = clamp(cam.dist * f, 22, 560); }, turn(a) { cam.yaw += a; },
     get camTarget() { return { x: cur.x, z: cur.z, dist: cur.dist }; },
