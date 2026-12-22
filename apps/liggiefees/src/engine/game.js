@@ -1,0 +1,139 @@
+// Pure game rules: no DOM, no three.js. Everything here is deterministic and unit-tested.
+import { ITEM, EXISTING } from './catalog.js';
+
+export const NIGHTS = 14;
+export const BUDGETS = { real: 400000, dream: 5000000 };
+export const REFUND = 0.7;
+
+export function newGame(mode = 'real') {
+  return { v: 1, mode, budget: BUDGETS[mode], spent: 0, items: [], next: 1 };
+}
+
+export const dims = (type, rot) => {
+  const it = ITEM[type];
+  return rot % 2 ? { w: it.d, d: it.w } : { w: it.w, d: it.d };
+};
+
+export function cellsOf(type, ix, iz, rot) {
+  const { w, d } = dims(type, rot), out = [];
+  for (let j = 0; j < d; j++) for (let i = 0; i < w; i++) out.push([ix + i, iz + j]);
+  return out;
+}
+
+// World centre of an item's footprint.
+export function centreOf(site, type, ix, iz, rot) {
+  const { w, d } = dims(type, rot);
+  return [site.x0 + (ix + w / 2) * site.cs, site.z0 + (iz + d / 2) * site.cs];
+}
+
+// Which anchor cell puts the footprint's middle nearest to a world point.
+export function anchorAt(site, type, x, z, rot) {
+  const { w, d } = dims(type, rot);
+  return [Math.round((x - site.x0) / site.cs - w / 2), Math.round((z - site.z0) / site.cs - d / 2)];
+}
+
+export function occupiedSet(site, state, ignoreUid = null) {
+  const s = new Set();
+  for (const it of state.items) {
+    if (it.uid === ignoreUid) continue;
+    for (const [i, j] of cellsOf(it.type, it.ix, it.iz, it.rot)) s.add(j * site.nx + i);
+  }
+  return s;
+}
+
+export function canPlace(site, state, type, ix, iz, rot, ignoreUid = null) {
+  const it = ITEM[type], occ = occupiedSet(site, state, ignoreUid);
+  let lo = Infinity, hi = -Infinity;
+  for (const [i, j] of cellsOf(type, ix, iz, rot)) {
+    if (i < 0 || j < 0 || i >= site.nx || j >= site.nz) return { ok: false, why: 'Outside the property' };
+    const k = j * site.nx + i, g = site.ground[k];
+    if (g !== 1) return { ok: false, why: site.reason[k] || 'Not buildable' };
+    if (occ.has(k)) return { ok: false, why: 'Something is already here' };
+    const [x, z] = site.cellCentre(i, j), h = site.terrain.heightAt(x, z);
+    lo = Math.min(lo, h); hi = Math.max(hi, h);
+  }
+  if (hi - lo > it.flat) return { ok: false, why: 'The ground is too uneven here' };
+  return { ok: true, why: '', ground: (lo + hi) / 2 };
+}
+
+export const cash = (s) => s.budget - s.spent;
+
+export function place(site, state, type, ix, iz, rot) {
+  const it = ITEM[type];
+  if (!it) return { ok: false, why: 'Unknown item' };
+  if (cash(state) < it.cost) return { ok: false, why: 'Not enough budget' };
+  const c = canPlace(site, state, type, ix, iz, rot);
+  if (!c.ok) return c;
+  const uid = state.next;
+  return { ok: true, state: { ...state, spent: state.spent + it.cost, next: uid + 1, items: [...state.items, { uid, type, ix, iz, rot }] }, uid };
+}
+
+export function sell(state, uid) {
+  const it = state.items.find((i) => i.uid === uid);
+  if (!it) return state;
+  return { ...state, spent: state.spent - Math.round(ITEM[it.type].cost * REFUND), items: state.items.filter((i) => i.uid !== uid) };
+}
+
+// Moving or turning an item costs nothing.
+export function reposition(site, state, uid, ix, iz, rot) {
+  const it = state.items.find((i) => i.uid === uid);
+  if (!it) return { ok: false, why: 'Missing' };
+  const c = canPlace(site, state, it.type, ix, iz, rot, uid);
+  if (!c.ok) return c;
+  return { ok: true, state: { ...state, items: state.items.map((i) => (i.uid === uid ? { ...i, ix, iz, rot } : i)) } };
+}
+
+const sat = (x, k) => 1 - Math.exp(-x / k);
+
+// Scores the layout the way a festival night would go. All numbers are estimates meant to rank layouts, not predict takings.
+export function evaluate(state) {
+  const t = { light: 0, wow: 0, fun: 0, food: 0, foodRev: 0, market: 0, marketRev: 0, act: 0, actRev: 0, toilets: 0, seats: 0, run: 0 };
+  const cats = new Set();
+  for (const e of EXISTING) { t.fun += e.fun; t.wow += e.wow; t.act += e.act; t.actRev += e.act * e.spend; }
+  for (const p of state.items) {
+    const it = ITEM[p.type];
+    cats.add(it.cat === 'dream' || it.cat === 'stage' ? 'fun' : it.cat);
+    t.light += it.light; t.wow += it.wow; t.fun += it.fun; t.toilets += it.toilets; t.seats += it.seats; t.run += it.run;
+    t.food += it.food; t.foodRev += it.food * it.spend;
+    t.market += it.market; t.marketRev += it.market * it.spend;
+    t.act += it.act; t.actRev += it.act * it.spend;
+    if (it.light >= 3 || it.cat === 'trees') cats.add('lights');
+  }
+  const sparkle = 300 * sat(t.light, 90), wow = 200 * sat(t.wow, 70), fun = 200 * sat(t.fun, 60);
+  const variety = 100 * Math.min(1, cats.size / 6);
+  const g0 = 40 + 1.6 * (sparkle + wow + fun + variety);
+  const needFood = g0 * 0.65, needLoo = g0 * 0.7, needSeats = g0 / 60;
+  const food = 120 * Math.min(1, t.food / needFood), loos = 60 * Math.min(1, t.toilets / needLoo), seats = 20 * Math.min(1, t.seats / needSeats);
+  const rating = Math.round(sparkle + wow + fun + variety + food + loos + seats);
+  const guests = Math.round(40 + 1.6 * rating);
+  const donations = guests * 25;
+  const foodBuyers = Math.min(guests * 0.65, t.food), foodProfit = t.food ? foodBuyers * (t.foodRev / t.food) * 0.35 : 0;
+  const marketBuyers = Math.min(guests * 0.2, t.market), marketProfit = t.market ? marketBuyers * (t.marketRev / t.market) * 0.4 : 0;
+  const players = Math.min(guests * 0.35, t.act), actProfit = t.act ? players * (t.actRev / t.act) * 0.7 : 0;
+  const running = t.run + 1500 + guests * 1.5;
+  const night = Math.round(donations + foodProfit + marketProfit + actProfit - running);
+  const season = night * NIGHTS;
+  const net = season - state.spent;
+  const parts = { sparkle: Math.round(sparkle), wow: Math.round(wow), fun: Math.round(fun), variety: Math.round(variety), food: Math.round(food), comfort: Math.round(loos + seats) };
+  const tips = [];
+  if (t.food < needFood * 0.8) tips.push('Guests are queuing for food. Add a stall.');
+  if (t.toilets < needLoo * 0.8) tips.push('Not enough toilets for the crowd.');
+  if (t.seats < needSeats * 0.5) tips.push('A few benches would help.');
+  if (sparkle < 120) tips.push('It needs more lights. Try trees and candy canes.');
+  if (wow < 60) tips.push('Add something big for the wow factor.');
+  if (fun < 60) tips.push('Give guests something to do besides walk around.');
+  return { rating, guests, night, season, net, spent: state.spent, parts, tips, totals: t };
+}
+
+export const stars = (rating) => Math.round((rating / 1000) * 5 * 2) / 2;
+
+export const serialize = (s) => JSON.stringify(s);
+export function deserialize(str) {
+  try {
+    const s = JSON.parse(str);
+    if (s && s.v === 1 && Array.isArray(s.items)) return s;
+  } catch { /* fall through */ }
+  return null;
+}
+
+export const money = (n) => (n < 0 ? '-' : '') + 'R ' + Math.abs(Math.round(n)).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
