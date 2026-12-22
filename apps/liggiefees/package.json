@@ -7,7 +7,7 @@
     "dev": "vite --port 5603",
     "build": "vite build",
     "preview": "vite preview --port 5603",
-    "test": "node --test src/engine/map.test.js src/engine/game.test.js"
+    "test": "node --test src/engine/map.test.js src/engine/game.test.js src/engine/path.test.js"
   },
   "dependencies": {
     "react": "^19.3.1",

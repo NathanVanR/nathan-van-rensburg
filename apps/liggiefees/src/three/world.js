@@ -12,6 +12,7 @@ import { initTextures, bulbs, PAL, rnd, T } from './kit.js';
 import { buildModel } from './models.js';
 import { paintGround, makeTerrainMesh, makeBuildings, makeTrees3D, makeGate, makePutt } from './scenery.js';
 import { createCrowd } from './crowd.js';
+import { pathLength, pointAt } from '../engine/path.js';
 
 const MD = new THREE.Vector3(-0.45, 0.6, -0.66).normalize();
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -92,6 +93,31 @@ export function createWorld(canvas, site, opts = {}) {
   let selected = null;
   function setSelected(uid) { selected = uid; const o = live.get(uid); if (!o) { ring.visible = false; return; } const dm = dims(o.it.type, o.it.rot), r = Math.max(dm.w, dm.d) * GRID.cs * 0.62; ring.scale.setScalar(r); ring.position.copy(o.group.position); ring.position.y += 0.25; ring.visible = true; }
 
+  /* the visitor's walking line, drawn flat on the ground */
+  const PACE = 2.6, HOLD = 2;
+  const pathRoot = new THREE.Group(); scene.add(pathRoot);
+  const lineMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(1, 0.72, 0.2).multiplyScalar(1.6), transparent: true, opacity: 0.85, side: THREE.DoubleSide, depthWrite: false, fog: false });
+  const startMat = lineMat.clone(); startMat.color.setRGB(0.3, 1.6, 0.6);
+  const dotGeo = new THREE.CircleGeometry(1.3, 20); dotGeo.rotateX(-Math.PI / 2);
+  let path = [];
+  function setPath(p) {
+    path = p;
+    for (const m of [...pathRoot.children]) { pathRoot.remove(m); if (m.geometry !== dotGeo) m.geometry.dispose(); }
+    const L = pathLength(path);
+    if (L > 0) {
+      const n = Math.ceil(L), pos = [], idx = [];
+      for (let k = 0; k <= n; k++) {
+        const s = (L * k) / n, [x, z] = pointAt(path, s), [ax, az] = pointAt(path, s - 0.5), [bx, bz] = pointAt(path, s + 0.5);
+        const len = Math.hypot(bx - ax, bz - az) || 1, ox = (-(bz - az) / len) * 0.6, oz = ((bx - ax) / len) * 0.6;
+        for (const side of [1, -1]) { const px = x + ox * side, pz = z + oz * side; pos.push(px, site.terrain.heightAt(px, pz) + 0.3, pz); }
+        if (k) { const a = (k - 1) * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
+      }
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx);
+      pathRoot.add(new THREE.Mesh(g, lineMat));
+    }
+    path.forEach(([x, z], i) => { const d = new THREE.Mesh(dotGeo, i ? lineMat : startMat); d.position.set(x, site.terrain.heightAt(x, z) + 0.35, z); pathRoot.add(d); });
+  }
+
   /* crowd, fireworks */
   const caps = { crowd: coarse ? 70 : 150 };
   const crowd = createCrowd(scene, site);
@@ -143,8 +169,10 @@ export function createWorld(canvas, site, opts = {}) {
   const inGhost = (p) => { if (!ghost) return false; const [cx, cz] = centreOf(site, ghost.type, ghost.ix, ghost.iz, ghost.rot), dm = dims(ghost.type, ghost.rot); return Math.abs(p.x - cx) < dm.w * GRID.cs * 0.5 + 3 && Math.abs(p.z - cz) < dm.d * GRID.cs * 0.5 + 3; };
 
   // walkthrough
-  let walkLook = 0, walkPitch = 0, walkT = 0, route = null, lastStop = -1;
+  let walkLook = 0, walkPitch = 0, walkT = 0, route = null, lastStop = -1, heading = null, paused = false;
   function buildRoute() {
+    const len = pathLength(path);
+    if (len >= 2) return { line: path, len, total: len / PACE + HOLD };
     const stops = [], gate = ENTRANCE.pos, start = { p: [gate[0] + 3, gate[1] - 4], look: [gate[0] + 20, gate[1] - 30], name: 'Welcome to LIGGIEfees', dwell: 3.5 };
     stops.push(start);
     const pool_ = curState.items.filter((i) => ITEM[i.type].cat !== 'services' || i.type === 'toilets' ? ITEM[i.type].cat !== 'services' : false).map((it) => { const [x, z] = centreOf(site, it.type, it.ix, it.iz, it.rot); return { it, x, z }; });
@@ -156,8 +184,25 @@ export function createWorld(canvas, site, opts = {}) {
     return { stops, total: tt };
   }
   const eye = new THREE.Vector3(), look = new THREE.Vector3();
+  // Walk the drawn line at a steady pace, looking a few metres ahead so corners turn gently.
+  function lineCam(dt) {
+    walkT += paused ? 0 : dt;
+    const { line, len, total } = route, s = Math.min(len, (walkT % total) * PACE), walking = s < len;
+    const [px, pz] = pointAt(line, s);
+    let [ax, az] = pointAt(line, s + 6), [bx, bz] = pointAt(line, s);
+    if (Math.hypot(ax - bx, az - bz) < 1) { [ax, az] = pointAt(line, len); [bx, bz] = pointAt(line, len - 6); }
+    const want = Math.atan2(ax - bx, az - bz);
+    if (heading === null || s < 0.2) heading = want; else heading += Math.atan2(Math.sin(want - heading), Math.cos(want - heading)) * Math.min(1, dt * 3);
+    const ang = heading + walkLook, y = site.terrain.heightAt(px, pz) + 1.65 + (walking ? Math.sin(walkT * 6) * 0.04 : 0);
+    camera.position.set(px, y, pz); camera.lookAt(px + Math.sin(ang) * 10, y + 0.6 + walkPitch * 10, pz + Math.cos(ang) * 10);
+    let name = '', best = 14;
+    for (const it of curState.items) { const [x, z] = centreOf(site, it.type, it.ix, it.iz, it.rot), d = Math.hypot(x - px, z - pz); if (d < best) { best = d; name = ITEM[it.type].name; } }
+    if (name && name !== lastStop) { lastStop = name; opts.onStop && opts.onStop(name); }
+    if (!paused) walkLook *= 1 - Math.min(1, dt * 0.3);
+  }
   function walkCam(dt) {
-    walkT += dt; const T_ = walkT % route.total, st = route.stops; let i = st.findIndex((s) => T_ < s.end); if (i < 0) i = st.length - 1; const s = st[i], prev = i ? st[i - 1] : s;
+    if (route.line) return lineCam(dt);
+    walkT += paused ? 0 : dt; const T_ = walkT % route.total, st = route.stops; let i = st.findIndex((s) => T_ < s.end); if (i < 0) i = st.length - 1; const s = st[i], prev = i ? st[i - 1] : s;
     const travelling = T_ < s.t1 && i > 0, u = travelling ? sstep(0, 1, (T_ - s.t0) / s.travel) : 1;
     const px = prev.p[0] + (s.p[0] - prev.p[0]) * u, pz = prev.p[1] + (s.p[1] - prev.p[1]) * u;
     const sway = travelling ? 0 : Math.sin((T_ - s.t1) * 0.5) * 0.25;
@@ -167,7 +212,7 @@ export function createWorld(canvas, site, opts = {}) {
     const dx = look.x - eye.x, dz = look.z - eye.z, L = Math.hypot(dx, dz) || 1, ang = Math.atan2(dx, dz) + sway + walkLook;
     camera.position.copy(eye); camera.lookAt(eye.x + Math.sin(ang) * L, look.y + walkPitch * L, eye.z + Math.cos(ang) * L);
     if (i !== lastStop && i > 0 && !travelling) { lastStop = i; opts.onStop && opts.onStop(s.name); } else if (travelling) lastStop = -1;
-    walkLook *= 1 - Math.min(1, dt * 0.3);
+    if (!paused) walkLook *= 1 - Math.min(1, dt * 0.3);
   }
   const target = new THREE.Vector3();
   function buildCam(dt) {
@@ -189,13 +234,13 @@ export function createWorld(canvas, site, opts = {}) {
     const p = ptr.get(e.pointerId); if (!p) return; const dx = e.clientX - p.x, dy = e.clientY - p.y;
     if (Math.hypot(e.clientX - p.sx, e.clientY - p.sy) > 8) p.moved = true;
     if (ptr.size === 1 && p.moved) {
-      if (mode === 'walk') { walkLook -= dx * 0.004; walkPitch = clamp(walkPitch + dy * 0.002, -0.4, 0.4); }
+      if (mode === 'walk') { walkLook += dx * 0.004; walkPitch = clamp(walkPitch + dy * 0.002, -0.4, 0.4); }
       else if (dragGhost) { const g = pick(e.clientX, e.clientY); if (g) opts.onGhostDrag && opts.onGhostDrag(g.x, g.z); }
       else if (p.btn === 2 || e.shiftKey) { cam.yaw -= dx * 0.006; }
       else { const a = pick(p.x, p.y), b = pick(e.clientX, e.clientY); if (a && b) { cam.x = clamp(cam.x + a.x - b.x, minX, maxX); cam.z = clamp(cam.z + a.z - b.z, minZ, maxZ); cur.x = cam.x; cur.z = cam.z; } }
     }
     p.x = e.clientX; p.y = e.clientY;
-    if (ptr.size === 2 && pinch && mode === 'build') { const [a, b] = [...ptr.values()], d = Math.hypot(a.x - b.x, a.y - b.y), an = Math.atan2(b.y - a.y, b.x - a.x); cam.dist = clamp(cam.dist * (pinch.d / d), 22, 560); let da = an - pinch.a; da = Math.atan2(Math.sin(da), Math.cos(da)); cam.yaw -= da; pinch = { d, a: an }; }
+    if (ptr.size === 2 && pinch && mode === 'build') { const [a, b] = [...ptr.values()], d = Math.hypot(a.x - b.x, a.y - b.y), an = Math.atan2(b.y - a.y, b.x - a.x); cam.dist = clamp(cam.dist * (pinch.d / d), 22, 560); let da = an - pinch.a; da = Math.atan2(Math.sin(da), Math.cos(da)); cam.yaw += da; pinch = { d, a: an }; }
   });
   const end = (e) => { const p = ptr.get(e.pointerId); if (!p) return; ptr.delete(e.pointerId); if (ptr.size === 0 && !p.moved && performance.now() - p.t < 600 && e.type === 'pointerup' && mode === 'build') { const g = pick(e.clientX, e.clientY); if (g) opts.onTap && opts.onTap({ x: g.x, z: g.z, uid: itemAt(g.x, g.z) }); } if (ptr.size < 2) pinch = null; if (ptr.size === 0) dragGhost = false; };
   canvas.addEventListener('pointerup', end); canvas.addEventListener('pointercancel', end); canvas.addEventListener('contextmenu', (e) => e.preventDefault());
@@ -220,9 +265,9 @@ export function createWorld(canvas, site, opts = {}) {
   requestAnimationFrame(frame);
 
   const api = {
-    syncItems, setGhost, setSelected, setQuality, get quality() { return quality; }, get fps() { return fps; }, scene, camera, renderer, crowd, site,
+    syncItems, setPath, setPaused(v) { paused = v; }, setGhost, setSelected, setQuality, get quality() { return quality; }, get fps() { return fps; }, scene, camera, renderer, crowd, site,
     setFireworks(v) { fwOn = v; }, burst: () => burst(fw[0]),
-    setMode(m) { mode = m; if (m === 'walk') { route = buildRoute(); walkT = 0; lastStop = -1; walkLook = walkPitch = 0; camera.fov = 62; camera.near = 0.3; } else { camera.fov = 40; camera.near = 1.5; } camera.updateProjectionMatrix(); },
+    setMode(m) { mode = m; paused = false; if (m === 'walk') { route = buildRoute(); walkT = 0; lastStop = -1; heading = null; pathRoot.visible = false; walkLook = walkPitch = 0; camera.fov = 62; camera.near = 0.3; } else { pathRoot.visible = true; camera.fov = 40; camera.near = 1.5; } camera.updateProjectionMatrix(); },
     home() { const asp = camera.aspect; cam.x = asp < 0.8 ? -45 : -20; cam.z = asp < 0.8 ? -5 : -10; cam.dist = asp < 0.8 ? 300 : asp < 1.3 ? 420 : 470; cam.yaw = 0; },
     focus(x, z, dist) { cam.x = clamp(x, minX, maxX); cam.z = clamp(z, minZ, maxZ); if (dist) cam.dist = dist; },
     zoom(f) { cam.dist = clamp(cam.dist * f, 22, 560); }, turn(a) { cam.yaw += a; },

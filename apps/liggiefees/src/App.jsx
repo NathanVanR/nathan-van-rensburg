@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { makeSite } from './engine/map.js';
 import { CATEGORIES, ITEMS, ITEM } from './engine/catalog.js';
 import { newGame, place, sell, reposition, canPlace, cash, evaluate, anchorAt, centreOf, money, stars, serialize, deserialize, BUDGETS, REFUND, NIGHTS } from './engine/game.js';
+import { blockedBy, pathLength } from './engine/path.js';
 import { createWorld } from './three/world.js';
 
 const SAVE = 'liggiefees-v1', SEEN = 'liggiefees-seen';
@@ -18,10 +19,13 @@ export default function App() {
   const [sheet, setSheet] = useState(false), [cat, setCat] = useState('lights');
   const [placing, setPlacing] = useState(null); // { type, ix, iz, rot, moving?: uid }
   const [selected, setSelected] = useState(null);
+  const [drawing, setDrawing] = useState(false);
+  const drawingRef = useRef(drawing); drawingRef.current = drawing;
   const [panel, setPanel] = useState(null); // 'score' | 'settings'
   const [intro, setIntro] = useState(() => !localStorage.getItem(SEEN));
   const [toast, setToast] = useState('');
   const [stop, setStop] = useState('');
+  const [paused, setPaused] = useState(false);
   const [fw, setFw] = useState(true), [q, setQ] = useState('');
   const [ready, setReady] = useState(false);
   const gameRef = useRef(game), placingRef = useRef(placing); gameRef.current = game; placingRef.current = placing;
@@ -33,6 +37,11 @@ export default function App() {
   useEffect(() => {
     const w = createWorld(canvasRef.current, site, {
       onTap: ({ x, z, uid }) => {
+        if (drawingRef.current) {
+          const g = gameRef.current, path = g.path || [], why = blockedBy(path[path.length - 1] || [x, z], [x, z]);
+          if (why) say(why); else setGame({ ...g, path: [...path, [x, z]] });
+          return;
+        }
         const p = placingRef.current;
         if (p) { const [ix, iz] = anchorAt(site, p.type, x, z, p.rot); setPlacing({ ...p, ix, iz }); return; }
         setSelected(uid); setSheet(false);
@@ -46,6 +55,7 @@ export default function App() {
   }, [site]);
   useEffect(() => { worldRef.current?.syncItems(game); try { localStorage.setItem(SAVE, serialize(game)); } catch { /* storage full or blocked */ } }, [game, ready]);
   useEffect(() => { worldRef.current?.setSelected(selected); }, [selected, game]);
+  useEffect(() => { worldRef.current?.setPath(game.path || []); }, [game.path, ready]);
   const ghostInfo = useMemo(() => {
     if (!placing) return null;
     const c = canPlace(site, game, placing.type, placing.ix, placing.iz, placing.rot, placing.moving || null);
@@ -53,7 +63,8 @@ export default function App() {
     return { ...c, ok: c.ok && afford, why: !c.ok ? c.why : !afford ? 'Not enough budget' : '' };
   }, [placing, game, site]);
   useEffect(() => { worldRef.current?.setGhost(placing ? { ...placing, ok: ghostInfo?.ok } : null); }, [placing, ghostInfo, ready]);
-  useEffect(() => { worldRef.current?.setMode(mode); }, [mode]);
+  useEffect(() => { worldRef.current?.setMode(mode); setPaused(false); }, [mode]);
+  useEffect(() => { worldRef.current?.setPaused(paused); }, [paused]);
 
   /* ---- actions ---- */
   const startPlacing = (type) => {
@@ -84,8 +95,13 @@ export default function App() {
       await navigator.clipboard?.writeText(`${text} ${SHARE_URL}`); say('Picture saved, link copied');
     } catch (err) { if (err?.name !== 'AbortError') say('Could not share from here'); }
   };
-  const startWalk = () => { setPlacing(null); setSelected(null); setSheet(false); setPanel(null); setStop(''); setMode('walk'); };
+  const startWalk = () => { setDrawing(false); setPlacing(null); setSelected(null); setSheet(false); setPanel(null); setStop(''); setMode('walk'); };
   const stopWalk = () => setMode('build');
+
+  const path = game.path || [];
+  const startDrawing = () => { setPlacing(null); setSelected(null); setSheet(false); setDrawing(true); };
+  const undoPoint = () => setGame({ ...game, path: path.slice(0, -1) });
+  const clearPath = () => setGame({ ...game, path: [] });
 
   const selItem = game.items.find((i) => i.uid === selected);
   const list = ITEMS.filter((i) => i.cat === cat);
@@ -135,9 +151,23 @@ export default function App() {
         </div>
       )}
 
-      {mode === 'build' && !placing && !selItem && (
+      {mode === 'build' && drawing && (
+        <div className="bar">
+          <div className="info"><b>👣 Your walking path</b>
+            <span>{path.length === 0 ? 'Tap the ground where the walk should start' : path.length === 1 ? 'Tap the next spot to draw the line' : `${Math.round(pathLength(path))} m long. Tap to carry on`}</span></div>
+          <div className="btns">
+            <button className="ic" onClick={undoPoint} disabled={!path.length}>Undo</button>
+            <button className="ic no" onClick={clearPath} disabled={!path.length}>Clear</button>
+            <button className="ic" onClick={() => setDrawing(false)}>Done</button>
+            <button className="go" onClick={startWalk} disabled={path.length < 2}>🚶 Walk it</button>
+          </div>
+        </div>
+      )}
+
+      {mode === 'build' && !drawing && !placing && !selItem && (
         <nav className="tabs">
           <button className={sheet ? 'on' : ''} onClick={() => setSheet(!sheet)}><i>🛠</i>Build</button>
+          <button onClick={startDrawing}><i>👣</i>Path</button>
           <button onClick={startWalk}><i>🚶</i>Walk it</button>
           <button onClick={() => setPanel('score')}><i>📈</i>Score</button>
           <button onClick={share}><i>📤</i>Share</button>
@@ -159,8 +189,8 @@ export default function App() {
 
       {mode === 'walk' && (
         <>
-          <div className="walk-top"><div className="chip"><small>Now passing</small><b>{stop || 'Welcome to LIGGIEfees'}</b></div><Raised night={ev.night} /></div>
-          <div className="walk-bot"><button className="go" onClick={stopWalk}>■ Back to building</button><button className="ic" onClick={share}>📤</button></div>
+          <div className="walk-top"><div className="chip"><small>Now passing</small><b>{stop || 'Welcome to LIGGIEfees'}</b></div><Raised night={ev.night} paused={paused} /></div>
+          <div className="walk-bot"><button className="ic" onClick={() => setPaused(!paused)} aria-pressed={paused}>{paused ? '▶ Play' : '⏸ Pause'}</button><button className="go" onClick={stopWalk}>■ Back to building</button><button className="ic" onClick={share}>📤</button></div>
         </>
       )}
 
@@ -183,9 +213,10 @@ export default function App() {
 }
 const confirm_ = (t) => (typeof window !== 'undefined' ? window.confirm(t) : true);
 
-function Raised({ night }) {
+function Raised({ night, paused }) {
   const [v, setV] = useState(0);
-  useEffect(() => { const t0 = performance.now(); const id = setInterval(() => setV(Math.min(1, ((performance.now() - t0) / 1000 / 70) % 1.2)), 200); return () => clearInterval(id); }, []);
+  const secs = useRef(0);
+  useEffect(() => { if (paused) return; const id = setInterval(() => { secs.current += 0.2; setV(Math.min(1, (secs.current / 70) % 1.2)); }, 200); return () => clearInterval(id); }, [paused]);
   return <div className="chip" style={{ textAlign: 'right' }}><small>Raised tonight</small><b className="gold">{money(Math.max(0, night) * Math.min(1, v))}</b></div>;
 }
 
@@ -220,7 +251,7 @@ function Intro({ onStart }) {
         <h1>Build your own<br />LIGGIEfees</h1>
         <p>Our town. Our people. Our lights.</p>
         <p className="sm">This is the real Memel Rd property in Newcastle. Place the candy canes, the giant tree, the stalls and the stage, then take a night-time walk through what you built.</p>
-        <ul className="how"><li><b>Drag</b> to move around, <b>pinch</b> to zoom, <b>two fingers</b> to turn.</li><li>Pick something from <b>Build</b>, move it where you like, tap <b>✓</b>.</li><li>Tap <b>Walk it</b> when you are happy.</li></ul>
+        <ul className="how"><li><b>Drag</b> to move around, <b>pinch</b> to zoom, <b>two fingers</b> to turn.</li><li>Pick something from <b>Build</b>, move it where you like, tap <b>✓</b>.</li><li>Draw your route with <b>Path</b>, then tap <b>Walk it</b>.</li></ul>
         <div className="seg wide"><button className={m === 'real' ? 'on' : ''} onClick={() => setM('real')}>Real budget<br /><small>{money(BUDGETS.real)}</small></button><button className={m === 'dream' ? 'on' : ''} onClick={() => setM('dream')}>Dream big<br /><small>{money(BUDGETS.dream)}</small></button></div>
         <button className="go wide" onClick={() => onStart(m)}>Start building</button>
         <p className="fine">Just for fun while we wait for the lights. Layouts made here are not the plan for the real event.</p>
