@@ -72,6 +72,8 @@ export const ROADS = [
 ];
 export const PUTT = { poly: W([[285, 410], [375, 420], [380, 500], [295, 520]]) };
 export const ENTRANCE = { pos: w(232, 668), facing: Math.atan2(1, -1) }; // the Memel Rd gate
+// Where the LIGGIEfees arch stands, and which way its front faces.
+export const GATE = { x: ENTRANCE.pos[0] + 3, z: ENTRANCE.pos[1] + 1, turn: -0.15 };
 
 /* ---------- trees ---------- */
 const BELTS = [
