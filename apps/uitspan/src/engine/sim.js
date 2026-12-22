@@ -3,6 +3,7 @@
 import { MONTH, MONTHS, SEASONS, START_YEAR, RES, FOODS, AGES, BLD, CROP, TECH, PARTNERS, LOT, NAMES_M, NAMES_F } from './data.js';
 import { N, CS, X0, CAMP, GROUND, NODES, nodePos, cellCentre, cellAt, riverX, mulberry32 } from './map.js';
 import { createNav } from './nav.js';
+import { createRoad, awayOf } from './road.js';
 
 export const REACH = 40;   // how far gatherers go from their building, in metres
 export const MAX_PEOPLE = 96;
@@ -22,6 +23,7 @@ export const capOf = (s) => 120 * (s.bld.reduce((n, b) => n + (BLD[b.type].store
 export const foodOf = (s) => FOODS.reduce((n, f) => n + s.res[f], 0);
 export const bedsOf = (s) => s.wagons * 4 + s.bld.reduce((n, b) => n + (b.prog >= 1 ? BLD[b.type].beds || 0 : 0), 0);
 export const workersOf = (s, uid) => s.ppl.filter((p) => p.job === uid).length;
+export const popOf = (s) => s.ppl.length + awayOf(s);   // people on the road still belong here
 export const freeHands = (s) => s.ppl.filter((p) => p.job === null).length;
 export const canAfford = (s, cost) => Object.entries(cost).every(([r, n]) => (r === 'rds' ? s.rds : s.res[r]) >= n);
 const pay = (s, cost, k = -1) => { for (const [r, n] of Object.entries(cost)) if (r === 'rds') s.rds += n * k; else s.res[r] = Math.max(0, s.res[r] + n * k); };
@@ -57,7 +59,7 @@ const NEED_TEXT = {
 };
 export function needsOf(s) {
   return Object.entries(AGES[s.age].needs).map(([k, n]) => {
-    const have = k === 'food' ? foodOf(s) : k === 'pop' ? s.ppl.length : k === 'winters' ? s.winters : k === 'trades' ? s.trades : k === 'quality' ? s.quality
+    const have = k === 'food' ? foodOf(s) : k === 'pop' ? popOf(s) : k === 'winters' ? s.winters : k === 'trades' ? s.trades : k === 'quality' ? s.quality
       : k === 'beasts' ? s.bld.reduce((a, b) => a + (BLD[b.type].kind === 'herd' && b.type !== 'coop' ? Math.floor(b.n || 0) : 0), 0) : k === 'tech' ? (has(s, n) ? 1 : 0) : built(s, k);
     const want = k === 'tech' ? 1 : n;
     return { k, text: NEED_TEXT[k] ? NEED_TEXT[k](n) : `${n} × ${BLD[k].name}`, have: Math.floor(have), want, ok: have >= want };
@@ -70,7 +72,7 @@ export function newGame(seed = 1) {
   Object.assign(res, { meat: 44, maize: 58, veg: 12, timber: 54, reeds: 12, tools: 12, iron: 5, hides: 3 });
   const s = { v: 1, seed, t: 0, age: 0, res, rds: 20, wagons: 3, health: 90, quality: 20, clothed: 0.35, merry: 0, hungry: false, cold: false,
     bld: [{ uid: 1, type: 'camp', ix: CAMP.ix, iz: CAMP.iz, rot: 0, prog: 1 }], ppl: [], nodes: NODES.map((n) => n.amt), grow: {}, uid: 2, pid: 1,
-    tech: {}, study: null, good: { hlubi: 40, zulu: 35 }, trades: 0, winters: 0, drought: 0, rain: 0, away: false, log: [], ask: null, over: null, won: false, lastEvent: 2, week: 0, rs: seed * 7919 + 13 };
+    tech: {}, study: null, good: { hlubi: 40, zulu: 35 }, trades: 0, winters: 0, drought: 0, rain: 0, away: false, vis: [], treks: [], log: [], ask: null, over: null, won: false, lastEvent: 2, week: 0, rs: seed * 7919 + 13 };
   for (let i = 0; i < 12; i++) addPerson(s, i % 2 === 1);
   say(s, 'Three wagons stop beside the river. This looks like a good place.', 'good');
   return s;
@@ -87,7 +89,9 @@ const campAt = () => [X0 + (CAMP.ix + 2) * CS, X0 + (CAMP.iz + 2) * CS];
 /* ---------- the engine: wraps a state with route-finding ---------- */
 export function createSim(state) {
   const s = state;
+  s.vis ||= []; s.treks ||= []; for (const r of Object.keys(RES)) s.res[r] ??= 0;   // saves from before traders could be seen
   let nav, occ;
+  const road = createRoad(s, { nav: () => nav, occ: () => occ, rng, say, built });
 
   function rebuild() {
     occ = new Map(); const walk = new Uint8Array(N * N);
@@ -96,6 +100,7 @@ export function createSim(state) {
     for (let k = 0; k < N * N; k++) walk[k] = (GROUND[k] === 0 || GROUND[k] === 3) && !solid.has(k) ? 1 : 0;
     nav = createNav({ walk, nx: N, nz: N, x0: X0, z0: X0, cs: CS });
     for (const p of s.ppl) { if (!nav.free(p.x, p.z)) { const q = nav.nearestFree(p.x, p.z); if (q) [p.x, p.z] = q; } for (const st of p.q) delete st.path; }
+    road.rerouted();
   }
 
   /* ----- placing ----- */
@@ -152,10 +157,7 @@ export function createSim(state) {
     if (s.age === AGES.length - 1) { if (s.won) return false; s.won = true; say(s, 'The settlement is now a town. Well done!', 'good'); return true; }
     s.age++; say(s, `Your settlement is now a ${AGES[s.age].name.toLowerCase()}.`, 'good'); return true;
   }
-  function open(who) {
-    if (who === 'smous') return built(s, 'post') > 0 || monthNo(s) % 4 === 1 || monthNo(s) % 4 === 2;
-    return s.age >= 1 && s.good[who] >= 20;
-  }
+  const open = (who) => road.here(who);   // they have to be standing here to trade
   function price(who, r, buying) {
     const v = r === 'cow' ? 6 : RES[r].val, post = built(s, 'post') > 0, friend = who === 'smous' ? 0.5 : s.good[who] / 100;
     const k = buying ? (post ? 1.35 : 1.5) - 0.2 * friend - (has(s, 'treaty') ? 0.05 : 0) : (post ? 0.85 : 0.72) + 0.2 * friend + (has(s, 'treaty') ? 0.05 : 0);
@@ -288,7 +290,7 @@ export function createSim(state) {
       b.p += (dt / MONTH / C.grow) * dry;
       if (b.p >= 1) { b.p = 1; b.stage = 'ripe'; b.left = C.yield * (has(s, 'manure') ? 1.2 : 1) * (has(s, 'furrow') ? 1.15 : 1) * (b.type === 'orchard' && has(s, 'graft') ? 1.5 : 1) * (1 - (b.dmg || 0)); } }
   }
-  const lose = (n, why) => { for (let i = 0; i < n && s.ppl.length; i++) { const p = s.ppl.splice(Math.floor(rng(s) * s.ppl.length), 1)[0]; say(s, `${p.nm} ${why}`, 'bad'); } if (!s.ppl.length) s.over = 'Everyone has gone. The grass is growing back over the wagon tracks.'; };
+  const lose = (n, why) => { for (let i = 0; i < n && s.ppl.length; i++) { const p = s.ppl.splice(Math.floor(rng(s) * s.ppl.length), 1)[0]; say(s, `${p.nm} ${why}`, 'bad'); } if (!s.ppl.length && !s.treks.length) s.over = 'Everyone has gone. The grass is growing back over the wagon tracks.'; };
 
   function week() { // four times a month
     const pop = s.ppl.length; let need = pop * 0.36, stock = foodOf(s);
@@ -319,7 +321,7 @@ export function createSim(state) {
     // clothes and evenings
     const use = (r, per) => { const want = pop * per, got = Math.min(s.res[r], want); s.res[r] -= got; return want ? got / want : 0; };
     const cl = Math.min(1, 0.7 * use('leather', 0.03) + 0.7 * use('cloth', 0.035)); s.clothed += (Math.max(0.2, cl) - s.clothed) * 0.6;
-    const mr = Math.min(1, 0.55 * use('brandy', 0.03) + 0.65 * use('beer', 0.06)); s.merry += (mr - s.merry) * 0.6;
+    const mr = Math.min(1, 0.55 * use('brandy', 0.03) + 0.65 * use('beer', 0.06) + 0.4 * use('coffee', 0.025)); s.merry += (mr - s.merry) * 0.6;
     // what grows back
     for (const nd of NODES) { if (nd.type === 'reeds' && s.grow[nd.id] !== -1) s.nodes[nd.id] = Math.min(nd.amt, s.nodes[nd.id] + (m < 8 ? 2 : 0.5)); if (nd.type === 'game') s.nodes[nd.id] = Math.min(nd.amt, s.nodes[nd.id] + 0.6 + s.nodes[nd.id] * 0.08); }
     for (const id of Object.keys(s.grow)) if (s.grow[id] > 0 && s.grow[id] <= n) { s.nodes[id] = NODES[id].amt; delete s.grow[id]; }
@@ -327,7 +329,7 @@ export function createSim(state) {
     if (s.health < 25) lose(s.health < 8 ? 2 : 1, s.hungry ? 'has gone to look for food elsewhere.' : 'has fallen ill and been taken away by wagon.');
     if (s.over) return;
     // newcomers
-    const beds = Math.min(bedsOf(s), MAX_PEOPLE) - s.ppl.length;
+    const beds = Math.min(bedsOf(s), MAX_PEOPLE) - popOf(s);
     if (beds > 0 && s.health > 45 && foodOf(s) > pop * 1.7 && rng(s) < 0.32 + s.quality / 150 + (has(s, 'nagmaal') ? 0.15 : 0)) {
       const k = Math.min(beds, 2 + Math.floor(rng(s) * (s.quality > 45 ? 4 : 2.4))); const at = nav.nearestFree(-10, 52) || campAt(); for (let i = 0; i < k; i++) addPerson(s, undefined, at); rebuild(); say(s, `A wagon came over the hill. ${k} ${k > 1 ? 'people have' : 'person has'} joined you.`, 'good');
     }
@@ -357,7 +359,7 @@ export function createSim(state) {
   }
   function answer(i) {
     const k = s.ask; s.ask = null; if (!k) return;
-    ASK[k].opts[i].run(s, { say: (t, c) => say(s, t, c), add: (r, n) => add(s, r, n), herds, lose });
+    ASK[k].opts[i].run(s, { trek: s.treks.find((t) => t.id === s.askTrek), say: (t, c) => say(s, t, c), add: (r, n) => add(s, r, n), herds, lose });
   }
 
   /* ----- time ----- */
@@ -369,11 +371,12 @@ export function createSim(state) {
     if (s.study) { s.study.left -= dt * (built(s, 'school') ? 1.5 : 1) * (has(s, 'teacher') ? 1.3 : 1); if (s.study.left <= 0) { s.tech[s.study.id] = 1; say(s, `Learned: ${TECH[s.study.id].name}.`, 'good'); s.study = null; } }
     const w = Math.floor(s.t / (MONTH / 4)); if (w !== s.week) { s.week = w; week(); }
     if (monthNo(s) !== m0) month();
+    if (!s.over) road.step(dt);
   }
   const run = (sec, dt = 0.1) => { for (let t = 0; t < sec; t += dt) step(dt); };
 
   rebuild();
-  return { state: s, step, run, place, whyNot, remove, assign, salvage, study, canStudy, advance, open, price, lotOf, trade, gift, answer, unlocked, occupied: (i, j) => occ.get(j * N + i), get nav() { return nav; } };
+  return { state: s, step, run, place, whyNot, remove, assign, salvage, study, canStudy, advance, open, price, lotOf, trade, gift, send: road.send, whyNotSend: road.whyNotSend, answer, unlocked, occupied: (i, j) => occ.get(j * N + i), get nav() { return nav; } };
 }
 
 export function cellsOf(type, ix, iz, rot) { const { w, d } = dims(type, rot), out = []; for (let j = iz; j < iz + d; j++) for (let i = ix; i < ix + w; i++) out.push(j * N + i); return out; }
@@ -389,6 +392,9 @@ export const ASK = {
   guest: { em: '🔥', title: 'Travellers at the fire', text: 'Zulu traders on a long road ask for a meal and a night by your fire.', opts: [
     { t: 'Welcome them', d: 'Costs 8 food. Goodwill rises.', run: (s, h) => { let n = 8; for (const f of FOODS) { const k = Math.min(n, s.res[f]); s.res[f] -= k; n -= k; } s.good.zulu = Math.min(100, s.good.zulu + 13); h.add('hides', 3); h.say('They left at sunrise, and gave you three hides.', 'good'); } },
     { t: 'Send them on', d: 'Goodwill falls a little.', run: (s, h) => { s.good.zulu = Math.max(0, s.good.zulu - 9); h.say('The traders walked on into the dark.'); } }] },
+  flood: { em: '🌊', title: 'The Tugela is in flood', text: 'Your wagon has reached the drift, and the river is brown and fast. The crew must choose.', opts: [
+    { t: 'Wait for the water to drop', d: 'Safe, but the journey takes about a month longer.', run: (s, h) => { if (h.trek) { h.trek.left += MONTH; h.trek.total += MONTH; } h.say('The wagon has outspanned beside the Tugela to wait.'); } },
+    { t: 'Cross now', d: 'It may go well. You may lose half the load.', run: (s, h) => { if ((s.rs >>> 3) % 2) { if (h.trek) for (const r of Object.keys(h.trek.load)) h.trek.load[r] = Math.floor(h.trek.load[r] / 2); h.say('The wagon tipped in the river. Half the load is gone.', 'bad'); } else h.say('The oxen pulled hard, and the wagon is across.', 'good'); } }] },
   lung: { em: '🐄', title: 'Lung sickness', text: 'Some of the cattle are coughing. It could spread through the whole kraal.', opts: [
     { t: 'Slaughter the sick ones', d: 'Lose 3 cattle, but get some meat and hides.', run: (s, h) => { const b = h.herds('cattle')[0]; if (b) b.n = Math.max(2, b.n - 3); h.add('meat', 20); h.add('hides', 4); h.say('The sickness was stopped.'); } },
     { t: 'Wait and see', d: 'It may pass. It may take half the herd.', run: (s, h) => { if ((s.rs >>> 3) % 2) { for (const b of h.herds('cattle')) b.n = Math.max(2, b.n * 0.5); h.say('Lung sickness took half the cattle.', 'bad'); } else h.say('The cattle recovered.', 'good'); } }] },

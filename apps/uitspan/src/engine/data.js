@@ -13,6 +13,7 @@ export const RES = {
   hides: { name: 'Hides', em: '🟤', val: 1.6 }, wool: { name: 'Wool', em: '🐑', val: 1.3 }, fodder: { name: 'Fodder', em: '🌿', val: 0.2 }, wheat: { name: 'Wheat', em: '🌱', val: 0.7 },
   iron: { name: 'Iron', em: '⛓️', val: 2.4 }, coal: { name: 'Coal', em: '⚫', val: 0.8 }, tools: { name: 'Tools', em: '🔨', val: 2.5 },
   leather: { name: 'Leather and veldskoene', em: '👞', val: 3 }, cloth: { name: 'Cloth', em: '🧵', val: 3.5 }, brandy: { name: 'Peach brandy', em: '🥃', val: 3.5 }, beer: { name: 'Beer', em: '🍺', val: 2.2 }, carts: { name: 'New wagons', em: '🛞', val: 16 },
+  coffee: { name: 'Coffee and sugar', em: '☕', val: 2.6 },
 };
 export const FOODS = Object.keys(RES).filter((r) => RES[r].food);
 
@@ -60,7 +61,7 @@ export const BLD = {
   wagoner: { name: 'Wagon maker', em: '🛞', cat: 'craft', age: 3, w: 3, d: 3, cost: { timber: 24, stone: 10, iron: 4 }, bt: 50, slots: 2, kind: 'craft', recipes: [{ in: { timber: 8, iron: 1, leather: 1 }, out: { carts: 1 }, time: 24, keep: 20 }], desc: 'Builds wagons. Traders pay very well for them.' },
   brewery: { name: 'Brewery', em: '🍺', cat: 'craft', age: 4, w: 4, d: 3, cost: { timber: 30, stone: 40, iron: 6 }, bt: 90, slots: 2, kind: 'craft', recipes: [{ in: { wheat: 3 }, out: { beer: 5 }, time: 10 }], desc: 'A proper town has its own beer.' },
 
-  post: { name: 'Trading post', em: '⚖️', cat: 'town', age: 2, w: 3, d: 3, cost: { timber: 24, clay: 12, stone: 8 }, bt: 50, desc: 'The smous stays all year, and prices improve.' },
+  post: { name: 'Trading post', em: '⚖️', cat: 'town', age: 2, w: 3, d: 3, cost: { timber: 24, clay: 12, stone: 8 }, bt: 50, desc: 'The smous stays all year, neighbours stay longer, and prices improve.' },
   church: { name: 'Church', em: '⛪', cat: 'town', age: 3, w: 4, d: 5, cost: { timber: 36, stone: 50, clay: 16 }, bt: 120, desc: 'The heart of the village.' },
   school: { name: 'School', em: '🏫', cat: 'town', age: 3, w: 4, d: 3, cost: { timber: 26, clay: 26, stone: 14 }, bt: 70, desc: 'Reading and sums. Learning goes half as fast again.' },
   market: { name: 'Market square', em: '🎪', cat: 'town', age: 4, w: 5, d: 5, walk: 1, cost: { timber: 24, stone: 50 }, bt: 80, desc: 'Stalls, gossip and music on a Saturday.' },
@@ -106,6 +107,14 @@ export const PARTNERS = {
   zulu: { name: 'Zulu traders', em: '🐂', line: 'Cattle keepers from across the Buffalo River.', buys: ['cloth', 'tools', 'maize', 'meal', 'bread', 'leather'], sells: ['cow', 'hides', 'meat', 'iron'] },
 };
 export const LOT = 5;
+
+// Towns you can send a wagon to. months: time on the road, there and back. sell, buy: price against val.
+// No town buys anything that a town sells, and buying in town costs at least what anyone at home will pay.
+export const WAGON_LOAD = 60;
+export const TOWNS = {
+  pmb: { name: 'Pietermaritzburg', em: '⛪', age: 1, months: 2, sell: 1.25, buy: 1.15, line: 'Over the Biggarsberg and down through Natal.', buys: ['hides', 'wool', 'leather', 'dairy', 'wheat', 'brandy', 'beer'], sells: ['iron', 'tools', 'cloth', 'coffee'] },
+  port: { name: 'Port Natal', em: '⚓', age: 2, months: 3.5, sell: 1.55, buy: 1.1, line: 'All the way to the sea, where ships pay best.', buys: ['hides', 'wool', 'leather', 'dairy', 'wheat', 'brandy', 'beer'], sells: ['iron', 'tools', 'cloth', 'coffee'] },
+};
 
 export const NAMES_M = ['Piet', 'Jan', 'Hendrik', 'Gert', 'Koos', 'Willem', 'Andries', 'Danie', 'Frans', 'Karel', 'Sarel', 'Louw', 'Barend', 'Dirk', 'Faan', 'Hannes'];
 export const NAMES_F = ['Anna', 'Maria', 'Johanna', 'Susanna', 'Hester', 'Elsie', 'Magdalena', 'Aletta', 'Katrien', 'Sannie', 'Martha', 'Petronella', 'Lena', 'Cornelia', 'Rachel', 'Sara'];
