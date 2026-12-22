@@ -10,14 +10,29 @@ export function newGame(mode = 'real') {
   return { v: 1, scale: SCALE, mode, budget: BUDGETS[mode], spent: 0, items: [], next: 1 };
 }
 
+// rot counts quarter turns: 0, 0.5, 1 … 3.5, so halves are the diagonals. Items turn about the grid's Y axis.
+const diagonal = (rot) => rot % 1 !== 0;
+
+// The square or rectangle of cells an item is anchored and centred on.
 export const dims = (type, rot) => {
   const it = ITEM[type];
+  if (diagonal(rot)) { const n = Math.max(1, Math.floor((it.w + it.d) * Math.SQRT1_2)); return { w: n, d: n }; }
   return rot % 2 ? { w: it.d, d: it.w } : { w: it.w, d: it.d };
 };
 
+// The cells an item blocks. On a diagonal these are the cells whose middle falls inside the turned footprint.
+// A thin item becomes a corner-to-corner line, which guests cannot slip through because they never cut a blocked corner.
 export function cellsOf(type, ix, iz, rot) {
   const { w, d } = dims(type, rot), out = [];
-  for (let j = 0; j < d; j++) for (let i = 0; i < w; i++) out.push([ix + i, iz + j]);
+  if (!diagonal(rot)) {
+    for (let j = 0; j < d; j++) for (let i = 0; i < w; i++) out.push([ix + i, iz + j]);
+    return out;
+  }
+  const it = ITEM[type], a = rot * Math.PI / 2, cos = Math.cos(a), sin = Math.sin(a);
+  for (let j = -2; j < d + 2; j++) for (let i = -2; i < w + 2; i++) {
+    const x = i + 0.5 - w / 2, z = j + 0.5 - d / 2;
+    if (Math.abs(x * cos - z * sin) <= it.w / 2 + 0.1 && Math.abs(x * sin + z * cos) <= it.d / 2 + 0.1) out.push([ix + i, iz + j]);
+  }
   return out;
 }
 

@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { makeSite, w } from './map.js';
 import { ITEMS, ITEM } from './catalog.js';
-import { newGame, place, sell, canPlace, evaluate, cash, reposition, anchorAt, serialize, deserialize, fitToMap, REFUND } from './game.js';
+import { newGame, place, sell, canPlace, evaluate, cash, reposition, anchorAt, serialize, deserialize, fitToMap, REFUND, cellsOf } from './game.js';
 
 const site = makeSite();
 const [lx, lz] = w(430, 560); // open lawn
@@ -110,4 +110,20 @@ test('a layout saved on the life-size map moves onto the smaller one', () => {
   assert.equal(g.spent, 22000);
   assert.equal(g.path[0][0], -40 * g.scale);
   assert.equal(fitToMap(site, g), g);
+});
+
+test('items can be turned to the diagonals', () => {
+  // A one-wide string of lights turned 45 degrees is a corner-to-corner line.
+  const line = cellsOf('stringwarm', 10, 10, 0.5);
+  assert.equal(line.length, 3);
+  assert.equal(new Set(line.map(([i, j]) => i - j)).size, 1);
+  const other = cellsOf('stringwarm', 10, 10, 1.5);
+  assert.equal(new Set(other.map(([i, j]) => i + j)).size, 1);
+  // Every item still blocks something at every angle.
+  for (const it of ITEMS) for (let rot = 0; rot < 4; rot += 0.5) assert.ok(cellsOf(it.id, 10, 10, rot).length > 0, it.id + ' ' + rot);
+  const [ix, iz] = spot('stage', 0, 0, 0.5);
+  const r = place(site, newGame(), 'stage', ix, iz, 0.5);
+  assert.ok(r.ok, r.why);
+  assert.equal(deserialize(serialize(r.state)).items[0].rot, 0.5);
+  assert.equal(canPlace(site, r.state, 'stage', ix, iz, 0.5).ok, false);
 });

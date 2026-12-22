@@ -80,13 +80,14 @@ export default function App() {
     for (let r = 0; r < 30; r++) { let hit = false; for (let dj = -r; dj <= r && !hit; dj++) for (let di = -r; di <= r && !hit; di++) { if (Math.max(Math.abs(di), Math.abs(dj)) !== r) continue; if (canPlace(site, game, type, ix + di, iz + dj, rot).ok) { ix += di; iz += dj; hit = true; } } if (hit) break; }
     setSelected(null); setSheet(false); setPlacing({ type, ix, iz, rot }); worldRef.current.focus(centreOf(site, type, ix, iz, rot)[0], centreOf(site, type, ix, iz, rot)[1], Math.min(120, worldRef.current.camTarget.dist));
   };
-  const rotate = () => { const p = placing; const [cx, cz] = centreOf(site, p.type, p.ix, p.iz, p.rot), rot = (p.rot + 1) % 4, [ix, iz] = anchorAt(site, p.type, cx, cz, rot); setPlacing({ ...p, rot, ix, iz }); };
+  const rotate = () => { const p = placing; const [cx, cz] = centreOf(site, p.type, p.ix, p.iz, p.rot), rot = (p.rot + 0.5) % 4, [ix, iz] = anchorAt(site, p.type, cx, cz, rot); setPlacing({ ...p, rot, ix, iz }); };
   const confirm = () => {
     const p = placing; if (!ghostInfo?.ok) { say(ghostInfo?.why || 'Cannot build here'); return; }
     if (p.moving) { const r = reposition(site, game, p.moving, p.ix, p.iz, p.rot); if (r.ok) { setGame(r.state); setPlacing(null); setSelected(p.moving); say('Moved'); } return; }
     const r = place(site, game, p.type, p.ix, p.iz, p.rot); if (!r.ok) { say(r.why); return; }
     setGame(r.state); say(`${ITEM[p.type].name} built`);
-    let [ix, iz] = [p.ix + (p.rot % 2 ? 0 : ITEM[p.type].w + 1), p.iz + (p.rot % 2 ? ITEM[p.type].w + 1 : 0)]; // nudge the next one alongside
+    const step = ITEM[p.type].w + 1, a = p.rot * Math.PI / 2; // nudge the next one alongside, along the item's own width
+    let [ix, iz] = p.rot % 1 ? [p.ix + Math.round(Math.cos(a) * step), p.iz - Math.round(Math.sin(a) * step)] : [p.ix + (p.rot % 2 ? 0 : step), p.iz + (p.rot % 2 ? step : 0)];
     for (let rr = 0; rr < 12; rr++) { let hit = false; for (let dj = -rr; dj <= rr && !hit; dj++) for (let di = -rr; di <= rr && !hit; di++) { if (Math.max(Math.abs(di), Math.abs(dj)) !== rr) continue; if (canPlace(site, r.state, p.type, ix + di, iz + dj, p.rot).ok) { ix += di; iz += dj; hit = true; } } if (hit) break; }
     setPlacing({ type: p.type, ix, iz, rot: p.rot });
   };
@@ -154,7 +155,7 @@ export default function App() {
       {mode === 'build' && !placing && selItem && (
         <div className="bar place">
           <div className="info"><b>{ITEM[selItem.type].icon} {ITEM[selItem.type].name}</b><span>{ITEM[selItem.type].blurb}</span></div>
-          <div className="btns"><button className="ic" onClick={moveSel}>Move</button><button className="ic" onClick={() => { const [cx, cz] = centreOf(site, selItem.type, selItem.ix, selItem.iz, selItem.rot), rot = (selItem.rot + 1) % 4, [ix, iz] = anchorAt(site, selItem.type, cx, cz, rot), r = reposition(site, game, selItem.uid, ix, iz, rot); r.ok ? setGame(r.state) : say(r.why); }}>Turn</button>
+          <div className="btns"><button className="ic" onClick={moveSel}>Move</button><button className="ic" onClick={() => { const [cx, cz] = centreOf(site, selItem.type, selItem.ix, selItem.iz, selItem.rot), rot = (selItem.rot + 0.5) % 4, [ix, iz] = anchorAt(site, selItem.type, cx, cz, rot), r = reposition(site, game, selItem.uid, ix, iz, rot); r.ok ? setGame(r.state) : say(r.why); }}>Turn</button>
             <button className="ic no" onClick={sellSel}>Sell +{money(Math.round(ITEM[selItem.type].cost * REFUND))}</button><button className="ic" onClick={() => setSelected(null)} aria-label="Done">✕</button></div>
         </div>
       )}

@@ -2,7 +2,7 @@
 // Where they walk is worked out in engine/walkers.js; this file says where they want to go and draws them.
 import * as THREE from 'three';
 import { ENTRANCE, PUTT, SCALE } from '../engine/map.js';
-import { occupiedSet, centreOf, dims } from '../engine/game.js';
+import { occupiedSet, centreOf } from '../engine/game.js';
 import { ITEM } from '../engine/catalog.js';
 import { mat, rnd, glowM } from './kit.js';
 import { createNav, createRoutine, newWalker } from '../engine/walkers.js';
@@ -47,8 +47,8 @@ export function createCrowd(scene, site) {
     for (let k = 0; k < nx * nz; k++) walk[k] = (site.ground[k] === 1 || (site.ground[k] === 3 && site.slope[k] < 0.8)) && !occ.has(k) ? 1 : 0;
     const pois = [];
     for (const it of state.items) {
-      const def = ITEM[it.type], [cx, cz] = centreOf(site, it.type, it.ix, it.iz, it.rot), dm = dims(it.type, it.rot);
-      const fw = (it.rot % 4) === 0 ? [0, 1] : (it.rot % 4) === 1 ? [1, 0] : (it.rot % 4) === 2 ? [0, -1] : [-1, 0], reach = (Math.abs(fw[0]) ? dm.w : dm.d) + 0.2; // metres from centre to front edge
+      const def = ITEM[it.type], [cx, cz] = centreOf(site, it.type, it.ix, it.iz, it.rot);
+      const a = it.rot * Math.PI / 2, fw = [Math.sin(a), Math.cos(a)], reach = def.d + 0.2; // cells from centre to front edge
       const dist = reach * cs * 0.5 + 2.2;
       if (def.cat === 'services' && def.id === 'bench') continue;
       pois.push({ x: cx + fw[0] * dist, z: cz + fw[1] * dist, face: [cx, cz], w: WEIGHT[def.cat] || 1, dwell: def.cat === 'food' ? [8, 16] : def.cat === 'stage' ? [20, 40] : [5, 12] });

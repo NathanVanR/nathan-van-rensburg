@@ -83,10 +83,10 @@ export function createWorld(canvas, site, opts = {}) {
     if (!g) { ghostRoot.visible = false; return; }
     ghostRoot.visible = true;
     if (g.type !== ghostType) { if (ghostModel) { ghostRoot.remove(ghostModel.group); bulbs.prune(scene); } ghostModel = buildModel(g.type); ghostRoot.add(ghostModel.group); ghostType = g.type; ghostSig = ''; }
-    const it = ITEM[g.type], dm = dims(g.type, g.rot), sig = dm.w + 'x' + dm.d;
-    if (sig !== ghostSig) { if (ghostBox) ghostRoot.remove(ghostBox); ghostBox = new THREE.Mesh(new THREE.BoxGeometry(dm.w * GRID.cs, 0.5, dm.d * GRID.cs), new THREE.MeshBasicMaterial({ color: 0x40ff80, transparent: true, opacity: 0.35, depthWrite: false })); ghostRoot.add(ghostBox); ghostSig = sig; }
+    const it = ITEM[g.type], sig = it.w + 'x' + it.d;
+    if (sig !== ghostSig) { if (ghostBox) ghostRoot.remove(ghostBox); ghostBox = new THREE.Mesh(new THREE.BoxGeometry(it.w * GRID.cs, 0.5, it.d * GRID.cs), new THREE.MeshBasicMaterial({ color: 0x40ff80, transparent: true, opacity: 0.35, depthWrite: false })); ghostRoot.add(ghostBox); ghostSig = sig; }
     const [cx, cz] = centreOf(site, g.type, g.ix, g.iz, g.rot), y = groundAvg(g.type, g.ix, g.iz, g.rot);
-    ghostModel.group.position.set(cx, y, cz); ghostModel.group.rotation.y = g.rot * Math.PI / 2; ghostBox.position.set(cx, y + 0.35, cz);
+    ghostModel.group.position.set(cx, y, cz); ghostModel.group.rotation.y = g.rot * Math.PI / 2; ghostBox.position.set(cx, y + 0.35, cz); ghostBox.rotation.y = ghostModel.group.rotation.y;
     ghostBox.material.color.set(g.ok ? 0x40ff80 : 0xff4a40);
   }
   const ring = new THREE.Mesh(new THREE.RingGeometry(0.9, 1.0, 48), new THREE.MeshBasicMaterial({ color: new THREE.Color(1, 0.85, 0.3).multiplyScalar(2), transparent: true, opacity: 0.9, side: THREE.DoubleSide, depthWrite: false })); ring.rotation.x = -Math.PI / 2; ring.visible = false; scene.add(ring);
