@@ -1,6 +1,6 @@
 // The property itself: painted ground, height-field terrain, buildings, trees, the gate and the putt-putt course.
 import * as THREE from 'three';
-import { GRID, BELT_POLYS, BOUNDARY, LAWN, EAST_LAWN, CAR_LEVELS, BANK, BUILDINGS, ROADS, ENTRANCE, PUTT, OUTSIDE, CAR_DIVIDERS, SCALE, makeTrees, mulberry32, w } from '../engine/map.js';
+import { GRID, BELT_POLYS, BOUNDARY, LAWN, EAST_LAWN, CAR_LEVELS, BANK, BUILDINGS, ROADS, ENTRANCE, GATE, PUTT, OUTSIDE, CAR_DIVIDERS, SCALE, makeTrees, mulberry32, w } from '../engine/map.js';
 import { mat, glowM, T, ctex, bx, cy, sp, cone, torus, halo, pool, sayAll, bulbs, signTex, rnd } from './kit.js';
 import { tierGeo } from './models.js';
 
@@ -121,7 +121,7 @@ export function makeTrees3D(site, scene) {
 
 /* ---------- gate and putt-putt ---------- */
 export function makeGate(site, scene) {
-  const g = new THREE.Group(), [gx, gz] = ENTRANCE.pos, y = site.terrain.heightAt(gx, gz); g.position.set(gx + 3, y, gz + 1); g.rotation.y = -0.15;
+  const g = new THREE.Group(), y = site.terrain.heightAt(...ENTRANCE.pos); g.position.set(GATE.x, y, GATE.z); g.rotation.y = GATE.turn;
   const red = mat(0xc8321f, { roughness: 0.5 }), cream = mat(0xf4ecd8, { roughness: 0.5 }), Wd = 12;
   for (const d of [-1, 1]) { const pil = new THREE.Group(); pil.position.x = d * (Wd / 2); for (let i = 0; i < 12; i++) cy(pil, 0.42, 0.42, 0.7, i % 2 ? cream : red, 0, 0.35 + i * 0.7, 0, 16); sp(pil, 0.62, mat(0xffffff, { roughness: 0.4 }), 0, 8.7, 0, 16, 12); bx(pil, 1.4, 0.4, 1.4, mat(0xcfc3a8), 0, 0.2, 0); g.add(pil); }
   const cvs = ctex(1024, 256, (c, ww, hh) => { const gr = c.createLinearGradient(0, 0, 0, hh); gr.addColorStop(0, '#d63a26'); gr.addColorStop(1, '#a82414'); c.fillStyle = gr; c.fillRect(0, 0, ww, hh); c.strokeStyle = '#f6c63a'; c.lineWidth = 14; c.strokeRect(12, 12, ww - 24, hh - 24); c.strokeStyle = '#ffe69a'; c.lineWidth = 3; c.strokeRect(30, 30, ww - 60, hh - 60); c.fillStyle = '#fff'; c.font = 'bold 130px Georgia,serif'; c.textAlign = 'center'; c.fillText('LIGGIEfees', ww / 2, 150); c.fillStyle = '#ffe69a'; c.font = 'bold 46px Georgia,serif'; c.fillText('N E W C A S T L E', ww / 2, 215); });

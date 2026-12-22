@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { w, BUILDINGS } from './map.js';
-import { blockedBy, pathLength, pointAt } from './path.js';
+import { blockedBy, pathLength, pointAt, GATE_OUTSIDE, GATE_INSIDE } from './path.js';
 import { newGame, serialize, deserialize } from './game.js';
 
 test('length and position follow the line round a corner', () => {
@@ -23,4 +23,10 @@ test('the lawn can be walked; buildings and the outside cannot', () => {
 test('a drawn path is saved with the layout', () => {
   const g = { ...newGame(), path: [[1, 2], [3, 4]] };
   assert.deepEqual(deserialize(serialize(g)).path, g.path);
+});
+
+test('a line can start outside the gate and come in under the sign, but not stray far outside', () => {
+  assert.equal(blockedBy(GATE_OUTSIDE, GATE_OUTSIDE), '');
+  assert.equal(blockedBy(GATE_OUTSIDE, GATE_INSIDE), '');
+  assert.notEqual(blockedBy(GATE_INSIDE, [GATE_OUTSIDE[0], GATE_OUTSIDE[1] + 30]), '');
 });

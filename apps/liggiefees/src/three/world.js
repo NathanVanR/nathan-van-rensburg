@@ -5,14 +5,14 @@ import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
-import { GRID, ENTRANCE, PUTT, SCALE } from '../engine/map.js';
+import { GRID, ENTRANCE, GATE, PUTT, SCALE } from '../engine/map.js';
 import { ITEM } from '../engine/catalog.js';
 import { centreOf, cellsOf, dims, evaluate } from '../engine/game.js';
 import { initTextures, bulbs, PAL, rnd, T } from './kit.js';
 import { buildModel } from './models.js';
 import { paintGround, makeTerrainMesh, makeBuildings, makeTrees3D, makeGate, makePutt } from './scenery.js';
 import { createCrowd } from './crowd.js';
-import { pathLength, pointAt } from '../engine/path.js';
+import { pathLength, pointAt, GATE_OUTSIDE, GATE_INSIDE } from '../engine/path.js';
 
 const MD = new THREE.Vector3(-0.45, 0.6, -0.66).normalize();
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -173,13 +173,13 @@ export function createWorld(canvas, site, opts = {}) {
   function buildRoute() {
     const len = pathLength(path);
     if (len >= 2) return { line: path, len, total: len / PACE + HOLD };
-    const stops = [], gate = ENTRANCE.pos, start = { p: [gate[0] + 3, gate[1] - 4], look: [gate[0] + 20, gate[1] - 30], name: 'Welcome to LIGGIEfees', dwell: 3.5 };
-    stops.push(start);
+    const stops = [], gate = ENTRANCE.pos, start = { p: GATE_INSIDE, look: [gate[0] + 20, gate[1] - 30], name: 'Welcome to LIGGIEfees', dwell: 3.5 };
+    stops.push({ p: GATE_OUTSIDE, look: [GATE.x, GATE.z], lookY: 4.5, name: 'Welcome to LIGGIEfees', dwell: 3.5 }, start);
     const pool_ = curState.items.filter((i) => ITEM[i.type].cat !== 'services' || i.type === 'toilets' ? ITEM[i.type].cat !== 'services' : false).map((it) => { const [x, z] = centreOf(site, it.type, it.ix, it.iz, it.rot); return { it, x, z }; });
     let curP = start.p, rest = pool_.slice();
     while (rest.length && stops.length < 12) { rest.sort((a, b) => Math.hypot(a.x - curP[0], a.z - curP[1]) - Math.hypot(b.x - curP[0], b.z - curP[1])); const n = rest.shift(), d = ITEM[n.it.type], dm = dims(n.it.type, n.it.rot), reach = Math.max(dm.w, dm.d) * GRID.cs * 0.5 + 6, ang = n.it.rot * Math.PI / 2 + rnd(-0.4, 0.4);
       const sx = n.x + Math.sin(ang) * reach, sz = n.z + Math.cos(ang) * reach; stops.push({ p: [sx, sz], look: [n.x, n.z], lookY: Math.min(6, 1 + dm.w * 0.5), name: d.name, dwell: 5 }); curP = [sx, sz]; }
-    if (stops.length < 3) { const pc = PUTT.poly.reduce((s, p) => [s[0] + p[0] / 4, s[1] + p[1] / 4], [0, 0]); stops.push({ p: [pc[0] - 5, pc[1] + 30 * SCALE], look: pc, lookY: 1.5, name: 'The putt-putt course', dwell: 5 }, { p: [-60 * SCALE, 20 * SCALE], look: [-60 * SCALE, -40 * SCALE], lookY: 3, name: 'The lawn', dwell: 5 }, { p: [10 * SCALE, -75 * SCALE], look: [40 * SCALE, -125 * SCALE], lookY: 5, name: 'The church and school hall', dwell: 5 }); }
+    if (stops.length < 4) { const pc = PUTT.poly.reduce((s, p) => [s[0] + p[0] / 4, s[1] + p[1] / 4], [0, 0]); stops.push({ p: [pc[0] - 5, pc[1] + 30 * SCALE], look: pc, lookY: 1.5, name: 'The putt-putt course', dwell: 5 }, { p: [-60 * SCALE, 20 * SCALE], look: [-60 * SCALE, -40 * SCALE], lookY: 3, name: 'The lawn', dwell: 5 }, { p: [10 * SCALE, -75 * SCALE], look: [40 * SCALE, -125 * SCALE], lookY: 5, name: 'The church and school hall', dwell: 5 }); }
     let tt = 0; stops.forEach((s, i) => { const prev = i ? stops[i - 1] : { p: gate }, L = Math.hypot(s.p[0] - prev.p[0], s.p[1] - prev.p[1]); s.travel = i ? Math.max(3, L / 2.6) : 0; s.t0 = tt; tt += s.travel; s.t1 = tt; tt += s.dwell; s.end = tt; });
     return { stops, total: tt };
   }

@@ -154,7 +154,7 @@ export default function App() {
       {mode === 'build' && drawing && (
         <div className="bar">
           <div className="info"><b>👣 Your walking path</b>
-            <span>{path.length === 0 ? 'Tap the ground where the walk should start' : path.length === 1 ? 'Tap the next spot to draw the line' : `${Math.round(pathLength(path))} m long. Tap to carry on`}</span></div>
+            <span>{path.length === 0 ? 'Tap where the walk should start. Outside the gate works too' : path.length === 1 ? 'Tap the next spot to draw the line' : `${Math.round(pathLength(path))} m long. Tap to carry on`}</span></div>
           <div className="btns">
             <button className="ic" onClick={undoPoint} disabled={!path.length}>Undo</button>
             <button className="ic no" onClick={clearPath} disabled={!path.length}>Clear</button>
