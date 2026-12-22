@@ -1,0 +1,22 @@
+{
+  "name": "uitspan",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite --port 5604",
+    "build": "vite build",
+    "preview": "vite preview --port 5604",
+    "test": "node --test src/engine/sim.test.js src/engine/bot1.test.js src/engine/bot2.test.js src/engine/bot3.test.js src/engine/bot4.test.js"
+  },
+  "dependencies": {
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "three": "0.160.0"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-react": "^6.3.0",
+    "vite": "^8.3.8",
+    "vite-plugin-pwa": "^2.0.0"
+  }
+}
