@@ -15,7 +15,7 @@ npm run build
 
 ## How it is built
 
-- `src/engine/` is plain JavaScript with no DOM and no three.js. `map.js` is the property (boundary, buildings, car park levels, bank, trees, height field), `catalog.js` is everything you can build, `game.js` is placement, money and scoring, `path.js` is the walking line players draw, `walkers.js` is how guests find their way. All of it is unit-tested.
+- `src/engine/` is plain JavaScript with no DOM and no three.js. `map.js` is the property (boundary, buildings, car park levels, bank, trees, height field), `catalog.js` is everything you can build, `game.js` is placement, money and scoring, `path.js` is the walking line players draw, `walkers.js` is how guests find their way, `tutorial.js` is the first-run prompts. All of it is unit-tested.
 - `src/three/` draws it: `world.js` (renderer, camera, input, walkthrough), `scenery.js` (ground, buildings, trees, gate, putt-putt), `models.js` (one builder per attraction), `crowd.js` (guests that walk between attractions), `kit.js` (materials, textures, string lights).
 - `src/App.jsx` is the React interface. React only draws the interface; the game does not live in React state beyond the layout.
 
