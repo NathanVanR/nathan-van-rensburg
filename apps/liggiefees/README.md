@@ -23,4 +23,4 @@ npm run build
 
 The outline, buildings and levels were traced by hand from a satellite screenshot (about 0.392 m per pixel) and checked by the organisers. Ground heights are estimates: a flat lawn terrace, a car park in three levels, and a steep bank between them. Replace the numbers in `map.js` when there is real survey data.
 
-One world unit is one metre for attractions and visitors. The property itself is drawn at `SCALE` (0.75) of life size so it does not feel empty. The placement grid is 2 m.
+One world unit is one metre for attractions and visitors. The property itself is drawn at `SCALE` (0.6) of life size so it does not feel empty. The placement grid is 2 m.
