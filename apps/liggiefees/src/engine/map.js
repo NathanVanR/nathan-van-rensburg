@@ -4,7 +4,9 @@
 // Heights are ESTIMATES: the lawn is a flat terrace, the car park steps up in three levels, and a steep bank
 // separates the two. Refine them when real survey data turns up.
 
-export const MPP = 0.392;
+// The map is drawn smaller than the real property so that attractions fill it. 1 would be life size.
+export const SCALE = 0.75;
+export const MPP = 0.392 * SCALE;
 const OX = 500, OY = 430;
 export const w = (px, py) => [(px - OX) * MPP, (py - OY) * MPP];
 const W = (pts) => pts.map((p) => w(p[0], p[1]));
@@ -65,8 +67,8 @@ export const OUTSIDE = {
   shops: { h: 9, poly: W([[936, 470], [800, 552], [690, 600], [596, 646], [575, 700], [700, 720], [951, 600], [951, 480]]) },
 };
 export const ROADS = [
-  { w: 7, pts: W([[255, 690], [245, 600], [240, 480], [238, 380], [250, 300], [300, 250], [380, 205], [470, 165], [520, 120]]) },
-  { w: 12, pts: W([[-60, 585], [150, 650], [260, 705], [430, 775], [560, 830]]) },
+  { w: 7 * SCALE, pts: W([[255, 690], [245, 600], [240, 480], [238, 380], [250, 300], [300, 250], [380, 205], [470, 165], [520, 120]]) },
+  { w: 12 * SCALE, pts: W([[-60, 585], [150, 650], [260, 705], [430, 775], [560, 830]]) },
 ];
 export const PUTT = { poly: W([[285, 410], [375, 420], [380, 500], [295, 520]]) };
 export const ENTRANCE = { pos: w(232, 668), facing: Math.atan2(1, -1) }; // the Memel Rd gate
@@ -86,7 +88,7 @@ export function makeTrees(seed = 11) {
   for (const belt of BELTS) {
     const xs = belt.poly.map((p) => p[0]), zs = belt.poly.map((p) => p[1]);
     let k = 0, guard = 0;
-    while (k < belt.n && guard++ < 20000) {
+    while (k < Math.round(belt.n * SCALE * SCALE) && guard++ < 20000) {
       const x = Math.min(...xs) + rnd() * (Math.max(...xs) - Math.min(...xs)), z = Math.min(...zs) + rnd() * (Math.max(...zs) - Math.min(...zs));
       if (!pointInPoly(x, z, belt.poly) || inBuilding(x, z) || pointInPoly(x, z, LAWN)) continue;
       const pine = rnd() < belt.pines;
@@ -105,7 +107,8 @@ export function makeTrees(seed = 11) {
 }
 
 /* ---------- height field ---------- */
-export const GRID = { cs: 2, x0: -230, z0: -210, nx: 230, nz: 190 };
+const even = (v) => 2 * Math.round(v / 2);
+export const GRID = { cs: 2, x0: even(-230 * SCALE), z0: even(-210 * SCALE), nx: Math.ceil(230 * SCALE), nz: Math.ceil(190 * SCALE) };
 const ZN = BOUNDARY.reduce((m, p) => Math.min(m, p[1]), 1e9);
 const baseH = (z) => Math.max(-3.5, 3.5 - 0.022 * (z - ZN));
 const LAWN_Z0 = LAWN.reduce((m, p) => Math.min(m, p[1]), 1e9);

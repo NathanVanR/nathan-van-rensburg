@@ -1,12 +1,13 @@
 // Pure game rules: no DOM, no three.js. Everything here is deterministic and unit-tested.
 import { ITEM, EXISTING } from './catalog.js';
+import { SCALE } from './map.js';
 
 export const NIGHTS = 14;
 export const BUDGETS = { real: 400000, dream: 5000000 };
 export const REFUND = 0.7;
 
 export function newGame(mode = 'real') {
-  return { v: 1, mode, budget: BUDGETS[mode], spent: 0, items: [], next: 1 };
+  return { v: 1, scale: SCALE, mode, budget: BUDGETS[mode], spent: 0, items: [], next: 1 };
 }
 
 export const dims = (type, rot) => {
@@ -137,3 +138,22 @@ export function deserialize(str) {
 }
 
 export const money = (n) => (n < 0 ? '-' : '') + 'R ' + Math.abs(Math.round(n)).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
+
+// A layout saved on a map of another size keeps everything in the same place relative to the property.
+// Whatever no longer fits anywhere nearby is refunded in full.
+export function fitToMap(site, state) {
+  const from = state.scale || 1;
+  if (from === SCALE) return state;
+  const k = SCALE / from, old = { x0: 2 * Math.round((-230 * from) / 2), z0: 2 * Math.round((-210 * from) / 2), cs: 2 };
+  let next = { ...state, scale: SCALE, items: [], path: (state.path || []).map(([x, z]) => [x * k, z * k]) };
+  for (const it of state.items) {
+    const [x, z] = centreOf(old, it.type, it.ix, it.iz, it.rot), [ix, iz] = anchorAt(site, it.type, x * k, z * k, it.rot);
+    let spot = null;
+    for (let r = 0; r < 20 && !spot; r++) for (let dj = -r; dj <= r && !spot; dj++) for (let di = -r; di <= r && !spot; di++) {
+      if (Math.max(Math.abs(di), Math.abs(dj)) === r && canPlace(site, next, it.type, ix + di, iz + dj, it.rot).ok) spot = { ...it, ix: ix + di, iz: iz + dj };
+    }
+    if (spot) next = { ...next, items: [...next.items, spot] };
+    else next = { ...next, spent: next.spent - ITEM[it.type].cost };
+  }
+  return next;
+}

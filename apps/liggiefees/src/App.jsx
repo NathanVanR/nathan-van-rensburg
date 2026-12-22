@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { makeSite } from './engine/map.js';
 import { CATEGORIES, ITEMS, ITEM } from './engine/catalog.js';
-import { newGame, place, sell, reposition, canPlace, cash, evaluate, anchorAt, centreOf, money, stars, serialize, deserialize, BUDGETS, REFUND, NIGHTS } from './engine/game.js';
+import { newGame, place, sell, reposition, canPlace, cash, evaluate, anchorAt, centreOf, money, stars, serialize, deserialize, fitToMap, BUDGETS, REFUND, NIGHTS } from './engine/game.js';
 import { blockedBy, pathLength } from './engine/path.js';
 import { createWorld } from './three/world.js';
 
@@ -14,7 +14,7 @@ const Stars = ({ v }) => <span className="stars" aria-label={`${v} out of 5 star
 export default function App() {
   const site = useMemo(() => makeSite(), []);
   const canvasRef = useRef(null), worldRef = useRef(null);
-  const [game, setGame] = useState(() => load() || newGame('real'));
+  const [game, setGame] = useState(() => { const s = load(); return s ? fitToMap(site, s) : newGame('real'); });
   const [mode, setMode] = useState('build');
   const [sheet, setSheet] = useState(false), [cat, setCat] = useState('lights');
   const [placing, setPlacing] = useState(null); // { type, ix, iz, rot, moving?: uid }

@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { makeSite, w } from './map.js';
 import { ITEMS, ITEM } from './catalog.js';
-import { newGame, place, sell, canPlace, evaluate, cash, reposition, anchorAt, serialize, deserialize, REFUND } from './game.js';
+import { newGame, place, sell, canPlace, evaluate, cash, reposition, anchorAt, serialize, deserialize, fitToMap, REFUND } from './game.js';
 
 const site = makeSite();
 const [lx, lz] = w(430, 560); // open lawn
@@ -99,4 +99,15 @@ test('saving and loading a layout round-trips', () => {
   g = place(site, g, 'santa', i, j, 0).state;
   assert.deepEqual(deserialize(serialize(g)), g);
   assert.equal(deserialize('nonsense'), null);
+});
+
+test('a layout saved on the life-size map moves onto the smaller one', () => {
+  // a tree on the open lawn and a path point, as the old map stored them
+  const old = { v: 1, mode: 'real', budget: 400000, spent: 22000, next: 2, items: [{ uid: 1, type: 'tree_m', ix: 100, iz: 130, rot: 0 }], path: [[-40, 40]] };
+  const g = fitToMap(site, old);
+  assert.equal(g.items.length, 1);
+  assert.ok(canPlace(site, g, 'tree_m', g.items[0].ix, g.items[0].iz, 0, 1).ok);
+  assert.equal(g.spent, 22000);
+  assert.equal(g.path[0][0], -40 * g.scale);
+  assert.equal(fitToMap(site, g), g);
 });
