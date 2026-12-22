@@ -3,6 +3,7 @@ import { makeSite } from './engine/map.js';
 import { CATEGORIES, ITEMS, ITEM } from './engine/catalog.js';
 import { newGame, place, sell, reposition, canPlace, cash, evaluate, anchorAt, centreOf, money, stars, serialize, deserialize, fitToMap, BUDGETS, REFUND, NIGHTS } from './engine/game.js';
 import { blockedBy, pathLength } from './engine/path.js';
+import { STEPS, advance } from './engine/tutorial.js';
 import { createWorld } from './three/world.js';
 
 const SAVE = 'liggiefees-v1', SEEN = 'liggiefees-seen';
@@ -28,10 +29,17 @@ export default function App() {
   const [paused, setPaused] = useState(false);
   const [fw, setFw] = useState(true), [q, setQ] = useState('');
   const [ready, setReady] = useState(false);
+  const [tut, setTut] = useState(null); // { step, base } while the tutorial is showing
   const gameRef = useRef(game), placingRef = useRef(placing); gameRef.current = game; placingRef.current = placing;
   const say = useCallback((t) => { setToast(t); clearTimeout(say.t); say.t = setTimeout(() => setToast(''), 2600); }, []);
 
   const ev = useMemo(() => evaluate(game), [game]);
+
+  useEffect(() => {
+    if (!tut) return;
+    const step = advance(tut.step, { placing: !!placing, items: game.items.length, drawing, points: (game.path || []).length, walking: mode === 'walk' }, tut.base);
+    if (step !== tut.step) setTut({ ...tut, step });
+  }, [tut, placing, game, drawing, mode]);
 
   /* ---- world ---- */
   useEffect(() => {
@@ -107,7 +115,7 @@ export default function App() {
   const list = ITEMS.filter((i) => i.cat === cat);
 
   return (
-    <div className={`app ${mode}`}>
+    <div className={`app ${mode} ${tut ? 'tut' : ''}`}>
       <canvas ref={canvasRef} className="gl" />
       <div id="boot" className="boot"><div><b>LIGGIEfees</b><span>Lighting the lights…</span></div></div>
 
@@ -194,6 +202,15 @@ export default function App() {
         </>
       )}
 
+      {tut && STEPS[tut.step] && (
+        <div className="coach" role="status">
+          <small>Tutorial {tut.step + 1} of {STEPS.length}</small>
+          <b>{STEPS[tut.step].title}</b>
+          <span>{STEPS[tut.step].text}</span>
+          <button className="ic" onClick={() => setTut(null)}>{tut.step === STEPS.length - 1 ? 'Done' : 'Skip'}</button>
+        </div>
+      )}
+
       {toast && <div className="toast" role="status">{toast}</div>}
 
       {panel === 'score' && <Score ev={ev} game={game} onClose={() => setPanel(null)} onWalk={startWalk} onShare={share} />}
@@ -203,11 +220,12 @@ export default function App() {
           <div className="row"><span>Fireworks</span><div className="seg"><button className={fw ? 'on' : ''} onClick={() => { setFw(true); worldRef.current.setFireworks(true); }}>on</button><button className={!fw ? 'on' : ''} onClick={() => { setFw(false); worldRef.current.setFireworks(false); }}>off</button></div></div>
           <div className="row"><span>Budget</span><div className="seg"><button className={game.mode === 'real' ? 'on' : ''} onClick={() => reset('real')}>Real {money(BUDGETS.real)}</button><button className={game.mode === 'dream' ? 'on' : ''} onClick={() => reset('dream')}>Dream {money(BUDGETS.dream)}</button></div></div>
           <p className="fine">Changing the budget starts a fresh layout. Layouts are saved on this device.</p>
+          <button className="ic wide" onClick={() => { setPanel(null); setPlacing(null); setSelected(null); setDrawing(false); setSheet(true); setTut({ step: 0, base: game.items.length }); }}>Show the tutorial</button>
           <button className="ic no wide" onClick={() => { if (confirm_('Clear everything you have built?')) reset(game.mode); }}>Start over</button>
           <p className="fine">The map was traced by hand from satellite pictures and the ground heights are estimates. Layouts made here are just for fun and are not the plan for the real event.</p>
         </Modal>
       )}
-      {intro && <Intro onStart={(m) => { localStorage.setItem(SEEN, '1'); setIntro(false); if (m !== game.mode) reset(m); setSheet(true); }} />}
+      {intro && <Intro onStart={(m) => { localStorage.setItem(SEEN, '1'); setIntro(false); if (m !== game.mode) reset(m); setSheet(true); setTut({ step: 0, base: m !== game.mode ? 0 : game.items.length }); }} />}
     </div>
   );
 }
