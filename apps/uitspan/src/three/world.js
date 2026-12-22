@@ -6,6 +6,7 @@ import { centreOf, dims } from '../engine/sim.js';
 import { MONTH } from '../engine/data.js';
 import { makeTerrain, makeRiver, makeMountains, makeNodes, makeGrass, uDry, uTime } from './land.js';
 import { makePeople, makeAnimals, makeSmoke } from './life.js';
+import { makeCaravans } from './caravans.js';
 import { model } from './models.js';
 import { stamp, GLOW, SOLID, bake, bx, cy, sp, cone } from './kit.js';
 
@@ -45,7 +46,7 @@ export function createWorld(canvas, opts = {}) {
   sun.shadow.bias = -0.0005; sun.shadow.normalBias = 0.06; sun.shadow.mapSize.set(coarse ? 1024 : 2048, coarse ? 1024 : 2048);
 
   const terrain = makeTerrain(), river = makeRiver(); scene.add(terrain, river, makeMountains());
-  const nodes = makeNodes(scene), grass = makeGrass(scene, coarse ? 2600 : 6500), people = makePeople(scene), animals = makeAnimals(scene), smoke = makeSmoke(scene, coarse ? 32 : 64);
+  const nodes = makeNodes(scene), grass = makeGrass(scene, coarse ? 2600 : 6500), people = makePeople(scene), animals = makeAnimals(scene), caravans = makeCaravans(scene), smoke = makeSmoke(scene, coarse ? 32 : 64);
   let quality = 'high';
   function setQuality(q) { quality = q; renderer.setPixelRatio(Math.min(devicePixelRatio || 1, q === 'low' ? 1 : coarse ? 1.75 : 2)); sun.castShadow = q !== 'low'; resize(); }
   function resize() { const r = canvas.getBoundingClientRect(), w = Math.max(2, r.width), h = Math.max(2, r.height); renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); }
@@ -128,14 +129,15 @@ export function createWorld(canvas, opts = {}) {
   function frame(now) {
     if (!run) return; requestAnimationFrame(frame); const dt = Math.min(0.05, (now - last) / 1000); last = now; fps += (1 / Math.max(dt, 0.001) - fps) * 0.05;
     const speed = opts.speed ? opts.speed() : 1, moving = speed > 0 && sim && !sim.state.ask && !sim.state.over; if (moving) tt += dt * (1 + (speed - 1) * 0.35);
-    if (sim) { if (moving) for (let left = dt * speed; left > 0; left -= 0.07) sim.step(Math.min(0.07, left)); uDry.value += (dryFor(sim.state) * 0.92 + (sim.state.drought > 0 ? 0.3 : 0) * (1 - dryFor(sim.state)) - uDry.value) * Math.min(1, dt * 2); syncTown(); animateTown(tt, moving ? dt * Math.min(speed, 2) : 0, moving); nodes.sync(sim.state.nodes, dt); people.update(sim.state.ppl, tt, moving); animals.update(sim.state, tt, moving ? dt : 0, sim.occupied); }
+    if (sim) { if (moving) for (let left = dt * speed; left > 0; left -= 0.07) sim.step(Math.min(0.07, left)); uDry.value += (dryFor(sim.state) * 0.92 + (sim.state.drought > 0 ? 0.3 : 0) * (1 - dryFor(sim.state)) - uDry.value) * Math.min(1, dt * 2); syncTown(); animateTown(tt, moving ? dt * Math.min(speed, 2) : 0, moving); nodes.sync(sim.state.nodes, dt); const guests = caravans.update(sim.state, tt, moving ? dt * speed : 0); people.update(guests.length ? [...sim.state.ppl, ...guests] : sim.state.ppl, tt, moving); animals.update(sim.state, tt, moving ? dt : 0, sim.occupied); }
     uTime.value += dt; river.userData.tick(dt); if (ring.visible) ring.material.opacity = 0.7 + Math.sin(now * 0.005) * 0.25;
     moveCam(dt); light(dt, moving); renderer.render(scene, camera);
   }
   setQuality('high'); requestAnimationFrame(frame);
   return {
-    setSim(s) { sim = s; shape = ''; for (const o of live.values()) town.remove(o.g); live.clear(); nodes.reset(); syncTown(); uDry.value = dryFor(s.state); }, setGhost, setSelected, setQuality, resetCam() { Object.assign(cam, { x: 0, z: 6, yaw: 0.35, dist: 46 }); }, zoom(k) { cam.dist = clamp(cam.dist * k, 12, 130); }, turn(a) { cam.yaw += a; }, focus(x, z, d) { cam.x = clamp(x, -LIM, LIM); cam.z = clamp(z, -LIM, LIM); if (d) cam.dist = d; },
+    setSim(s) { sim = s; shape = ''; for (const o of live.values()) town.remove(o.g); live.clear(); caravans.clear(); nodes.reset(); syncTown(); uDry.value = dryFor(s.state); }, setGhost, setSelected, setQuality, resetCam() { Object.assign(cam, { x: 0, z: 6, yaw: 0.35, dist: 46 }); }, zoom(k) { cam.dist = clamp(cam.dist * k, 12, 130); }, turn(a) { cam.yaw += a; }, focus(x, z, d) { cam.x = clamp(x, -LIM, LIM); cam.z = clamp(z, -LIM, LIM); if (d) cam.dist = d; },
     get target() { return { x: cur.x, z: cur.z }; }, get fps() { return fps; }, get info() { return renderer.info.render; }, setDay(d) { day = d; }, dispose() { run = false; ro.disconnect(); renderer.dispose(); },
+    traderAt: (x, z) => caravans.at(x, z),
     nodeAt(x, z) { let best = null, bd = 2.4; for (const n of NODES) { if (sim.state.nodes[n.id] < 1) continue; const [a, b] = nodePos(n, sim.state.t), d = Math.hypot(a - x, b - z) - (n.type === 'game' ? 5 : 0); if (d < bd) { bd = d; best = n; } } return best; },
   };
 }

@@ -1,6 +1,7 @@
 // A simple player that follows a sensible plan. Used by the tests to prove the game can be won, and for balance.
 import { BLD, TECH } from './data.js';
 import { N, NODES, cellAt, CAMP, riverX, X0, CS } from './map.js';
+import { unitsOf } from './road.js';
 import { createSim, newGame, needsOf, freeHands, workersOf, canAfford, bedsOf, foodOf, monthNo, centreOf } from './sim.js';
 
 export function findSpot(sim, type) {
@@ -48,11 +49,19 @@ export function act(sim) {
   }
 }
 
+// Send surplus to town outside the planting and harvest months.
+export function journey(sim) {
+  const s = sim.state, m = monthNo(s) % 12; if (s.age < 1 || s.treks.length || freeHands(s) < 3 || (m < 4 || m === 6 || m === 7)) return;
+  const load = {}, keep = { hides: 14, wool: 12, leather: 20, brandy: 16, beer: 30, dairy: 40, wheat: 60 };
+  for (const r of Object.keys(keep)) { const n = Math.min(60 - unitsOf(load), Math.floor(Math.max(0, s.res[r] - keep[r]) / 5) * 5); if (n > 0) load[r] = n; }
+  if (unitsOf(load) >= 25) sim.send(s.age >= 2 && s.res.iron > 15 ? 'port' : 'pmb', load, s.res.iron < 20 ? { iron: 10, coffee: 5 } : { coffee: 10 });
+}
+
 export function play(seed, years = 14, watch) {
   const sim = createSim(newGame(seed)), s = sim.state, ages = [0];
   let last = -1;
   while (!s.over && !s.won && monthNo(s) < years * 12) {
-    act(sim); sim.run(2.5, 0.125);
+    act(sim); journey(sim); sim.run(2.5, 0.125);
     while (ages.length <= s.age) ages.push(monthNo(s));
     if (watch && monthNo(s) !== last && (last = monthNo(s)) % 3 === 0) watch(s, sim);
   }

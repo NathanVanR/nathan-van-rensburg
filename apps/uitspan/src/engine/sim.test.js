@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createSim, newGame, foodOf, monthOf, workersOf, cellsOf, ASK, dateOf } from './sim.js';
-import { BLD, TECH, RES, AGES, CROP, PARTNERS, MONTH } from './data.js';
+import { BLD, TECH, RES, AGES, CROP, PARTNERS, TOWNS, MONTH } from './data.js';
+import { townPrice, quote, awayOf } from './road.js';
 import { GROUND, NODES, N, CAMP } from './map.js';
 import { findSpot } from './bot.js';
 
@@ -54,7 +55,7 @@ test('a settlement that does nothing starves', () => {
 });
 
 test('trade moves goods and money, and goodwill closes the door when it runs out', () => {
-  const sim = rich(fresh()), s = sim.state; s.age = 1; s.res.hides = 50;
+  const sim = rich(fresh()), s = sim.state; s.age = 1; s.res.hides = 50; s.vis.push({ who: 'hlubi', x: 0, z: 20, h: 0, st: 'here', to: [0, 20] });
   const r0 = s.rds; assert.equal(sim.trade('hlubi', 'hides', false), ''); assert.ok(s.rds > r0); assert.equal(s.res.hides, 45);
   s.res.iron = 0; assert.equal(sim.trade('hlubi', 'iron', true), ''); assert.equal(s.res.iron, 5);
   for (const w of Object.keys(PARTNERS)) for (const r of PARTNERS[w].buys) if (PARTNERS[w].sells.includes(r)) assert.ok(sim.price(w, r, true) > sim.price(w, r, false), `${w} ${r}: no free money`);
@@ -79,4 +80,55 @@ test('a saved game carries on exactly like the original', () => {
 test('the calendar starts in spring 1850', () => {
   const s = newGame(1); assert.deepEqual([dateOf(s).month, dateOf(s).year], ['September', 1850]);
   s.t = MONTH * 4 + 1; assert.deepEqual([dateOf(s).month, dateOf(s).year], ['January', 1851]);
+});
+
+const until = (sim, ok, max = 400) => { for (let i = 0; i < max && !ok(); i++) { if (sim.state.ask) sim.answer(0); for (const r of ['maize', 'meat', 'timber']) sim.state.res[r] = 100; sim.run(1); } return ok(); };
+const at = (sim, who) => sim.state.vis.find((v) => v.who === who);
+
+test('the smous drives in, trades only once he has camped, then leaves', () => {
+  const sim = rich(fresh()), s = sim.state; assert.ok(!sim.open('smous')); assert.ok(sim.trade('smous', 'hides', false));
+  assert.ok(until(sim, () => at(sim, 'smous'))); assert.equal(at(sim, 'smous').st, 'in'); assert.ok(!sim.open('smous'));
+  assert.ok(until(sim, () => sim.open('smous'), 45), 'he arrives within a month'); assert.equal(sim.trade('smous', 'hides', false), '');
+  assert.ok(until(sim, () => !at(sim, 'smous'), 160), 'he goes again'); assert.ok(s.t < MONTH * 5);
+});
+
+test('neighbours visit when goodwill allows it, and a trading post keeps the smous', () => {
+  const sim = rich(fresh()), s = sim.state; assert.ok(until(sim, () => s.t > MONTH * 3)); assert.ok(!at(sim, 'hlubi') && !at(sim, 'zulu'), 'not in the first age');
+  s.age = 2; s.good = { hlubi: 60, zulu: 60 }; for (const w of ['hlubi', 'zulu']) assert.ok(until(sim, () => sim.open(w), 130), w);
+  s.good.zulu = 5; assert.ok(!sim.open('zulu')); const b = build(sim, 'post'); b.prog = 1; assert.ok(until(sim, () => sim.open('smous'), 200)); for (let i = 0; i < 5; i++) { assert.ok(until(sim, () => false, 40) === false); assert.ok(sim.open('smous')); }
+});
+
+test('building where a trader has camped moves the trader', () => {
+  const sim = rich(fresh()); assert.ok(until(sim, () => sim.open('smous'), 100)); const v = at(sim, 'smous'), i = Math.floor((v.x + 64) / 2), j = Math.floor((v.z + 64) / 2);
+  assert.equal(sim.place('hut', i, j), ''); const a = Math.floor((v.x + 64) / 2), b = Math.floor((v.z + 64) / 2); assert.equal(sim.occupied(a, b), undefined); assert.ok(sim.open('smous'));
+});
+
+test('a wagon goes to town and comes back with its crew, goods and money', () => {
+  const sim = rich(fresh()), s = sim.state; s.age = 1; const pop = s.ppl.length, load = { hides: 20 }, shop = { iron: 10 }, q = quote('pmb', load, shop); s.res.iron = 0; s.rds = 0; s.res.carts = 0;
+  assert.equal(q.earn, 4 * townPrice('pmb', 'hides', false)); assert.equal(sim.send('pmb', load, shop), '');
+  assert.deepEqual([s.ppl.length, awayOf(s), s.wagons, s.res.hides], [pop - 2, 2, 2, 90]);
+  s.treks[0].rolled = true; assert.ok(until(sim, () => !s.treks.length, 200));
+  assert.ok(s.ppl.length >= pop); assert.deepEqual([s.wagons, s.res.iron, s.rds], [3, 10, q.earn - q.cost]); assert.equal(s.trades, 2);
+});
+
+test('a wagon is only sent when it can be spared', () => {
+  const sim = rich(fresh()), s = sim.state, go = (a = { hides: 5 }, b = {}) => sim.send('pmb', a, b);
+  assert.ok(go(), 'too early'); s.age = 1; assert.match(go({}), /Load/); assert.match(go({ hides: 65 }), /carries/); s.res.hides = 3; assert.match(go(), /Not enough/); s.res.hides = 50; s.rds = 0; assert.match(go({ hides: 5 }, { cloth: 60 }), /rixdollars/);
+  assert.ok(sim.send('port', { hides: 5 }, {})); s.res.carts = 0; s.wagons = 0; assert.match(go(), /no wagon/); assert.equal(s.ppl.length, 12); assert.equal(s.treks.length, 0);
+});
+
+test('a journey survives saving, a flood either way, and every kind of luck', () => {
+  for (let seed = 1; seed < 25; seed++) { let sim = rich(createSim(newGame(seed))); let s = sim.state; s.age = 2; s.t = MONTH * (seed % 12); s.week = Math.floor(s.t / 10); assert.equal(sim.send(seed % 2 ? 'pmb' : 'port', { wool: 30, hides: 10 }, { coffee: 10 }), '');
+    for (let i = 0; i < 400 && s.treks.length; i++) { if (s.ask) sim.answer(seed % 2); for (const r of ['maize', 'meat', 'timber']) s.res[r] = 100; sim.run(1); if (i % 40 === 0) { sim = createSim(JSON.parse(JSON.stringify(s))); s = sim.state; } }
+    assert.equal(s.treks.length, 0, 'seed ' + seed); assert.ok(Number.isFinite(s.rds) && s.rds >= 0); }
+});
+
+test('town goods cannot be resold at home for a profit, and towns do not buy what they sell', () => {
+  const sim = fresh(), s = sim.state; s.tech.treaty = 1; s.good = { hlubi: 100, zulu: 100 }; s.bld.push({ uid: 99, type: 'post', ix: 2, iz: 2, rot: 0, prog: 1 });
+  for (const t of Object.keys(TOWNS)) for (const r of TOWNS[t].sells) { for (const T of Object.values(TOWNS)) assert.ok(!T.buys.includes(r), r); for (const p of Object.keys(PARTNERS)) if (PARTNERS[p].buys.includes(r)) assert.ok(townPrice(t, r, true) >= sim.price(p, r, false), `${r} ${t} ${p}`); }
+});
+
+test('a game saved before journeys existed still loads', () => {
+  const old = JSON.parse(JSON.stringify(newGame(4))); delete old.vis; delete old.treks; delete old.res.coffee;
+  const sim = createSim(old); sim.run(MONTH * 2); assert.ok(Number.isFinite(old.merry) && old.res.coffee === 0); assert.ok(sim.open('smous'));
 });

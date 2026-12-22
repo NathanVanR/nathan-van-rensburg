@@ -15,7 +15,7 @@ npm run build
 
 ## How it is built
 
-- `src/engine/` is plain JavaScript with no DOM and no three.js. `data.js` holds every number (goods, buildings, crops, tech, trade), so balance is one file. `map.js` is the valley. `sim.js` is the settlement: people, seasons, trade and chance. `nav.js` is route-finding. `bot.js` is a simple player that proves the game can be won.
+- `src/engine/` is plain JavaScript with no DOM and no three.js. `data.js` holds every number (goods, buildings, crops, tech, trade), so balance is one file. `map.js` is the valley. `sim.js` is the settlement: people, seasons, trade and chance. `src/audio/` is the music: `tunes.js` holds original tunes as text, and `music.js` plays them with instruments made in the browser. `road.js` is everything that travels: visiting traders, and wagons sent to Pietermaritzburg or Port Natal. `nav.js` is route-finding. `bot.js` is a simple player that proves the game can be won.
 - `src/three/` draws it. `kit.js` merges each model into one or two meshes, `models.js` has one builder per building, `land.js` is terrain and plants, `life.js` is people, animals and smoke, `world.js` is camera, input and daylight.
 - `src/App.jsx` is the interface.
 

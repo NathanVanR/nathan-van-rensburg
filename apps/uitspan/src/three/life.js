@@ -9,11 +9,13 @@ import { SOLID, ctex, rnd } from './kit.js';
 
 const c = (a) => a.map((h) => new THREE.Color(h));
 const SKIN = c([0xe8b98f, 0xd9a273, 0xc98d5f]), SHIRT = c([0xd8cdb4, 0x8c6a48, 0x6d7a5a, 0x9a5a40, 0x5a6b7a, 0xb59a6a]), DRESS = c([0x7a4a52, 0x4f6478, 0x8a7448, 0x5f7258, 0x6a5470, 0x9a6a4a]), PANTS = c([0x5a4632, 0x6e5a40, 0x4a4238]), HAT = c([0x6b4d30, 0x8a6a42, 0x54402c]), KAPPIE = new THREE.Color(0xf0e8d8);
-const LOAD = { timber: 0x8a6440, reeds: 0xc9b060, stone: 0x98928a, clay: 0xb0653f, coal: 0x2a292c, maize: 0xe2b93c, veg: 0xd9772f, wheat: 0xd8b860, fruit: 0xe8a060, meat: 0x9a3f32, hides: 0x8a5a34, wool: 0xefe8d8, eggs: 0xefe0c4, dairy: 0xf4efe0, tools: 0x55565c, cloth: 0x4f6478, leather: 0x7c4a2a, brandy: 0xb8703a, beer: 0xc98a30, bread: 0xe6d3a8, meal: 0xeadfb4, carts: 0x7a5533 };
+// Neighbours: short dark hair instead of hats, bare legs, and blankets or leather skirts.
+const SKIN2 = c([0xa06a48, 0x8a5a3c, 0xb07852]), HAIR = new THREE.Color(0x1f1a18), WRAP = [null, c([0xc8683a, 0xd8a050, 0xb0503c]), c([0xa84a34, 0xc9a06a, 0x6a6a80])], HIDE = c([0x6a4a34, 0x7a563a, 0x58402e]);
+const LOAD = { timber: 0x8a6440, reeds: 0xc9b060, stone: 0x98928a, clay: 0xb0653f, coal: 0x2a292c, maize: 0xe2b93c, veg: 0xd9772f, wheat: 0xd8b860, fruit: 0xe8a060, meat: 0x9a3f32, hides: 0x8a5a34, wool: 0xefe8d8, eggs: 0xefe0c4, dairy: 0xf4efe0, tools: 0x55565c, cloth: 0x4f6478, leather: 0x7c4a2a, brandy: 0xb8703a, beer: 0xc98a30, bread: 0xe6d3a8, meal: 0xeadfb4, carts: 0x7a5533, iron: 0x55565c, coffee: 0x4a3020 };
 const loadCol = Object.fromEntries(Object.entries(LOAD).map(([k, v]) => [k, new THREE.Color(v)]));
 
 export function makePeople(scene) {
-  const MAX = MAX_PEOPLE + 8, parts = {}, white = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9 });
+  const MAX = MAX_PEOPLE + 24, parts = {}, white = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9 });
   const part = (k, geo, m = white) => { const im = new THREE.InstancedMesh(geo, m, MAX); im.castShadow = true; im.frustumCulled = false; im.count = 0; scene.add(im); im.setColorAt(0, KAPPIE); parts[k] = im; };
   const at = (g, x, y, z) => { g.translate(x, y, z); return g; };
   const torso = new THREE.CapsuleGeometry(0.17, 0.36, 4, 10); torso.scale(1, 1, 0.8); part('torso', at(torso, 0, 1.02, 0)); part('head', at(new THREE.SphereGeometry(0.14, 12, 9), 0, 1.5, 0));
@@ -31,7 +33,7 @@ export function makePeople(scene) {
         const p = ppl[i], a = moving ? p.act : 'idle', ph = t * 8.5 + p.id * 1.7, walk = a === 'walk', sw = walk ? Math.sin(ph) * 0.6 : 0, k = 0.92 + (p.id % 7) * 0.025, beat = (t * 1.5 + p.id * 0.37) % 1, hit = beat < 0.65 ? -0.5 - 2 * Math.sin((beat / 0.65) * 1.57) : -2.5 + 2 * ((beat - 0.65) / 0.35);
         const busy = a === 'chop' || a === 'mine' || a === 'hammer' || a === 'build', lean = a === 'hoe' ? 0.35 : busy ? 0.12 + (beat > 0.65 ? 0.12 : 0) : 0;
         q.setFromAxisAngle(Y, p.h); if (lean) q.multiply(new THREE.Quaternion().setFromAxisAngle(X, lean)); G.compose(v.set(p.x, heightAt(p.x, p.z) + (walk ? Math.abs(Math.sin(ph)) * 0.05 : 0), p.z), q, s3.setScalar(k));
-        for (const m of ['torso', 'head']) parts[m].setMatrixAt(i, G); for (const m of ['brim', 'crown']) parts[m].setMatrixAt(i, p.f ? Z : G); for (const m of ['kappie', 'skirt']) parts[m].setMatrixAt(i, p.f ? G : Z);
+        for (const m of ['torso', 'head']) parts[m].setMatrixAt(i, G); for (const m of ['brim', 'crown']) parts[m].setMatrixAt(i, p.f || p.look ? Z : G); parts.kappie.setMatrixAt(i, p.f || p.look ? G : Z); parts.skirt.setMatrixAt(i, p.f ? G : Z);
         limb('legL', i, -0.09, 0.74, sw); limb('legR', i, 0.09, 0.74, -sw);
         const hoe = -0.9 + Math.sin(t * 5 + p.id) * 0.35, held = busy ? hit : a === 'hoe' ? hoe : a === 'aim' ? -1.45 : a === 'herd' ? -0.7 : p.carry ? -2.5 : sw * 0.9;
         limb('armL', i, -0.24, 1.26, busy ? hit * 0.85 : a === 'hoe' ? hoe - 0.2 : a === 'aim' ? -1.3 : p.carry ? -2.5 : -sw * 0.9 + (a === 'idle' ? Math.sin(t * 1.3 + p.id) * 0.08 : 0)); limb('armR', i, 0.24, 1.26, held);
@@ -40,6 +42,7 @@ export function makePeople(scene) {
         parts.load.setMatrixAt(i, p.carry ? G : Z);
         const sk = SKIN[p.id % 3], sh = (p.f ? DRESS : SHIRT)[p.id % 6];
         parts.torso.setColorAt(i, sh); parts.armL.setColorAt(i, sh); parts.armR.setColorAt(i, sh); parts.skirt.setColorAt(i, sh); parts.head.setColorAt(i, sk); parts.brim.setColorAt(i, HAT[p.id % 3]); parts.crown.setColorAt(i, HAT[p.id % 3]); parts.kappie.setColorAt(i, KAPPIE); parts.legL.setColorAt(i, PANTS[p.id % 3]); parts.legR.setColorAt(i, PANTS[p.id % 3]); parts.shaft.setColorAt(i, a === 'aim' ? gun : wood); parts.blade.setColorAt(i, iron);
+        if (p.look) { const k = SKIN2[p.id % 3], w = WRAP[p.look][p.id % 3]; parts.head.setColorAt(i, k); parts.armL.setColorAt(i, k); parts.armR.setColorAt(i, k); parts.legL.setColorAt(i, k); parts.legR.setColorAt(i, k); parts.torso.setColorAt(i, w); parts.skirt.setColorAt(i, HIDE[p.id % 3]); parts.kappie.setColorAt(i, HAIR); }
         if (p.carry) parts.load.setColorAt(i, loadCol[Object.keys(p.carry)[0]] || wood);
       }
       for (const k in parts) { parts[k].instanceMatrix.needsUpdate = true; if (parts[k].instanceColor) parts[k].instanceColor.needsUpdate = true; }
