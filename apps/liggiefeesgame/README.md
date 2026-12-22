@@ -1,6 +1,6 @@
 # Build your LIGGIEfees
 
-A phone-first game at natevr.net/liggiefees. Players lay out their own LIGGIEfees on the real Grace Community Church property on Memel Rd, Newcastle KZN, then take a night-time walk through it.
+A phone-first game at natevr.net/liggiefeesgame. Players lay out their own LIGGIEfees on the real Grace Community Church property on Memel Rd, Newcastle KZN, then take a night-time walk through it.
 
 It is for fun and hype. Layouts are not the plan for the real event.
 

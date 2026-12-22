@@ -2,7 +2,7 @@ import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
 
-// Relative base: the same build works at natevr.net/liggiefees/ and on a local preview.
+// Relative base: the same build works at natevr.net/liggiefeesgame/ and on a local preview.
 export default defineConfig({
   base: './',
   plugins: [

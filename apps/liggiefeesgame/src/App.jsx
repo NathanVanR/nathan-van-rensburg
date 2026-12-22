@@ -7,7 +7,7 @@ import { STEPS, advance } from './engine/tutorial.js';
 import { createWorld } from './three/world.js';
 
 const SAVE = 'liggiefees-v1', SEEN = 'liggiefees-seen';
-const SHARE_URL = 'https://natevr.net/liggiefees/';
+const SHARE_URL = 'https://natevr.net/liggiefeesgame/';
 
 function load() { try { return deserialize(localStorage.getItem(SAVE)); } catch { return null; } }
 const Stars = ({ v }) => <span className="stars" aria-label={`${v} out of 5 stars`}>{[1, 2, 3, 4, 5].map((i) => <i key={i} className={v >= i ? 'on' : v >= i - 0.5 ? 'half' : ''}>★</i>)}</span>;
