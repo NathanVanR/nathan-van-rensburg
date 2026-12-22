@@ -5,7 +5,7 @@
 // separates the two. Refine them when real survey data turns up.
 
 // The map is drawn smaller than the real property so that attractions fill it. 1 would be life size.
-export const SCALE = 0.75;
+export const SCALE = 0.6;
 export const MPP = 0.392 * SCALE;
 const OX = 500, OY = 430;
 export const w = (px, py) => [(px - OX) * MPP, (py - OY) * MPP];
