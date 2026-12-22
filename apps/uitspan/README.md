@@ -1,0 +1,24 @@
+# Uitspan
+
+A phone-first settlement builder at natevr.net/uitspan. Three ox-wagons stop beside a river in the Utrecht district in 1850, and grow into a town over five ages. No combat.
+
+The valley is imagined. The region was not empty: Hlubi, Zulu and other communities lived in and used it, and in the game they are neighbours you trade and make agreements with.
+
+## Run it
+
+```
+npm install
+npm run dev     # http://127.0.0.1:5604
+npm test        # engine tests and four full bot playthroughs, side by side
+npm run build
+```
+
+## How it is built
+
+- `src/engine/` is plain JavaScript with no DOM and no three.js. `data.js` holds every number (goods, buildings, crops, tech, trade), so balance is one file. `map.js` is the valley. `sim.js` is the settlement: people, seasons, trade and chance. `nav.js` is route-finding. `bot.js` is a simple player that proves the game can be won.
+- `src/three/` draws it. `kit.js` merges each model into one or two meshes, `models.js` has one builder per building, `land.js` is terrain and plants, `life.js` is people, animals and smoke, `world.js` is camera, input and daylight.
+- `src/App.jsx` is the interface.
+
+The whole game state is JSON and is saved in the browser under `uitspan.save`. If the shape of the state changes, raise `v` in `newGame` and in `load`.
+
+One month is 40 seconds at normal speed. After changing numbers in `data.js`, run the tests: the bot must still reach a town.

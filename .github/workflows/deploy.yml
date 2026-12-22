@@ -29,6 +29,7 @@ jobs:
             apps/teleprompter/package-lock.json
             apps/ouma/package-lock.json
             apps/liggiefeesgame/package-lock.json
+            apps/uitspan/package-lock.json
       - name: Test and build the games app
         working-directory: apps/games
         run: |
@@ -59,6 +60,12 @@ jobs:
           npm ci
           npm test
           npm run build
+      - name: Test and build Uitspan
+        working-directory: apps/uitspan
+        run: |
+          npm ci
+          npm test
+          npm run build
       - name: Assemble the site
         run: |
           mkdir _site
@@ -68,6 +75,7 @@ jobs:
           cp -r apps/teleprompter/dist _site/teleprompter
           cp -r apps/ouma/dist _site/ouma
           cp -r apps/liggiefeesgame/dist _site/liggiefeesgame
+          cp -r apps/uitspan/dist _site/uitspan
           mkdir _site/liggiefees
           cp -r apps/liggiefees/index.html apps/liggiefees/sw.js apps/liggiefees/img _site/liggiefees/
       - uses: actions/upload-pages-artifact@v3
