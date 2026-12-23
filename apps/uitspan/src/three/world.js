@@ -61,12 +61,12 @@ export function createWorld(canvas, opts = {}) {
   function make(type) { return isField(type) ? buildField(type) : stamp(model(type).t); }
   const frameGeo = (() => { const g = new THREE.Group(); for (const x of [-0.5, 0.5]) for (const z of [-0.5, 0.5]) cy(g, 0.05, 0.06, 2, 0xa07a4c, x, 1, z, 5); return bake(g).solid; })();
   function syncTown() {
-    const s = sim.state, sig = s.bld.map((b) => b.uid).join() + '|' + s.wagons; if (sig === shape) return; shape = sig;
-    const ids = new Set(s.bld.map((b) => b.uid)); for (const [uid, o] of live) if (!ids.has(uid)) { town.remove(o.g); live.delete(uid); }
+    const s = sim.state, sig = s.bld.map((b) => b.uid + b.type).join() + '|' + s.wagons; if (sig === shape) return; shape = sig;
+    const ids = new Map(s.bld.map((b) => [b.uid, b.type])); for (const [uid, o] of live) if (ids.get(uid) !== o.type) { town.remove(o.g); live.delete(uid); }
     for (const b of s.bld) if (!live.has(b.uid)) {
       const g = new THREE.Group(), body = make(b.type), [x, z] = centreOf(b), y = levelAt(b.type, b.ix, b.iz, b.rot); g.position.set(x, y, z); g.rotation.y = b.rot * Math.PI / 2; g.add(body);
       const poles = new THREE.Group(), B = BLD[b.type]; if (!isField(b.type)) for (const sx of [-1, 1]) for (const sz of [-1, 1]) { const p = new THREE.Mesh(frameGeo, SOLID); p.scale.set(0.6, 1.1, 0.6); p.position.set(sx * (B.w - 0.4), 0, sz * (B.d - 0.4)); p.castShadow = true; poles.add(p); } g.add(poles);
-      town.add(g); live.set(b.uid, { g, body, poles, pop: b.prog >= 1 ? 1 : -1, y, smoke: isField(b.type) ? [] : model(b.type).smoke.map((q) => new THREE.Vector3(...q).applyAxisAngle(new THREE.Vector3(0, 1, 0), g.rotation.y).add(g.position).toArray()) });
+      town.add(g); live.set(b.uid, { type: b.type, g, body, poles, pop: b.prog >= 1 ? 1 : -1, y, smoke: isField(b.type) ? [] : model(b.type).smoke.map((q) => new THREE.Vector3(...q).applyAxisAngle(new THREE.Vector3(0, 1, 0), g.rotation.y).add(g.position).toArray()) });
     }
     for (const w of wagons) town.remove(w); wagons = []; const [cx, cz] = centreOf(s.bld[0]); [[-3, 0, 0.12], [3, -0.4, -0.15], [0, -3, 1.6]].slice(0, s.wagons).forEach(([x, z, r]) => { const w = stamp(model('wagon').t); w.position.set(cx + x, heightAt(cx + x, cz + z), cz + z); w.rotation.y = r; town.add(w); wagons.push(w); });
     grass.sync(sim.occupied); animals.moveOxen(sim.occupied);
