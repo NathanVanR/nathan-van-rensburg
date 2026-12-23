@@ -7,7 +7,7 @@
     "dev": "vite --port 5604",
     "build": "vite build",
     "preview": "vite preview --port 5604",
-    "test": "node --test src/audio/tunes.test.js src/engine/sim.test.js src/engine/bot1.test.js src/engine/bot2.test.js src/engine/bot3.test.js src/engine/bot4.test.js"
+    "test": "node --test src/audio/tunes.test.js src/engine/sim.test.js src/engine/crisis.test.js src/engine/bot1.test.js src/engine/bot2.test.js src/engine/bot3.test.js src/engine/bot4.test.js"
   },
   "dependencies": {
     "react": "^19.3.1",

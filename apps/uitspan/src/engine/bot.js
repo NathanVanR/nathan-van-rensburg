@@ -2,7 +2,7 @@
 import { BLD, TECH } from './data.js';
 import { N, NODES, cellAt, CAMP, riverX, X0, CS } from './map.js';
 import { unitsOf } from './road.js';
-import { createSim, newGame, needsOf, freeHands, workersOf, canAfford, bedsOf, foodOf, monthNo, centreOf } from './sim.js';
+import { createSim, newGame, needsOf, freeHands, workersOf, canAfford, bedsOf, foodOf, monthNo, centreOf, askOf } from './sim.js';
 
 export function findSpot(sim, type) {
   const B = BLD[type]; let cx = CAMP.ix + 1, cz = CAMP.iz + 2;
@@ -27,11 +27,22 @@ const PLAN = [
 ];
 const LEARN = ['bible', 'riempie', 'manure', 'yoke', 'plough', 'bellows', 'treaty', 'remedy', 'nagmaal', 'breaks', 'tracks', 'furrow', 'merino', 'coalfire', 'teacher', 'masonry', 'graft', 'charter'];
 
-export function act(sim) {
+// Look after people: give families what they ask for, and send enough hands to every danger.
+function mind(sim) {
+  const s = sim.state, c = s.crisis, D = sim.danger;
+  for (const f of s.fam) if (f.want?.k === 'give' && s.res[f.want.r] > f.want.n * 1.5) sim.folk.give(f.id);
+  if (!c) return; const want = Math.min(30, Math.ceil(s.ppl.length * 0.6)); if (D.called() < want) D.call(want - D.called());
+  if (c.k === 'lions' && D.special().ok && s.res.timber > 30) D.doSpecial();
+}
+
+export function act(sim, careless = false) {
   const s = sim.state;
-  if (s.ask) sim.answer(0);
+  if (s.ask) sim.answer(askOf(s).opts.findIndex((o) => o.ok));
+  if (!careless) mind(sim);
   if (needsOf(s).every((n) => n.ok)) sim.advance();
   for (const id of LEARN) if (sim.canStudy(id)) { sim.study(id); break; }
+  const asked = s.fam.find((f) => f.want?.k === 'build' && sim.unlocked(f.want.type) && !s.bld.some((b) => b.type === f.want.type && b.prog < 1));
+  if (!careless && asked && canAfford(s, BLD[asked.want.type].cost) && s.bld.filter((b) => b.prog < 1).length < 2) { const p = findSpot(sim, asked.want.type); if (p) sim.place(asked.want.type, p[0], p[1], 0); }
   if (s.bld.filter((b) => b.prog < 1).length < 2) for (const [type, n] of PLAN) {
     if (s.bld.filter((b) => b.type === type).length >= n) continue;
     if (!sim.unlocked(type)) continue;
@@ -44,6 +55,7 @@ export function act(sim) {
   for (const t of order) for (const b of s.bld) if (b.type === t && b.prog >= 1) while (freeHands(s) > 1 && workersOf(s, b.uid) < BLD[t].slots && sim.assign(b.uid, 1));
   if (sim.open('smous')) {
     for (const r of ['hides', 'wool', 'brandy', 'leather', 'cloth', 'beer', 'dairy']) { const keep = { hides: 14, leather: 20, cloth: 20, brandy: 16, beer: 30, wool: 20, dairy: 60 }[r]; if (s.res[r] > keep + 5) sim.trade('smous', r, false); }
+    if (s.res.timber < 60 && s.rds > 40) for (let i = 0; i < 8; i++) sim.trade('smous', 'timber', true);
     if (s.res.iron < 12 && s.rds > 30) sim.trade('smous', 'iron', true);
     if (s.res.tools < s.ppl.length * 0.4 && s.rds > 25) sim.trade('smous', 'tools', true);
   }
@@ -57,11 +69,11 @@ export function journey(sim) {
   if (unitsOf(load) >= 25) sim.send(s.age >= 2 && s.res.iron > 15 ? 'port' : 'pmb', load, s.res.iron < 20 ? { iron: 10, coffee: 5 } : { coffee: 10 });
 }
 
-export function play(seed, years = 14, watch) {
+export function play(seed, years = 14, watch, careless = false) {
   const sim = createSim(newGame(seed)), s = sim.state, ages = [0];
   let last = -1;
   while (!s.over && !s.won && monthNo(s) < years * 12) {
-    act(sim); journey(sim); sim.run(2.5, 0.125);
+    act(sim, careless); journey(sim); sim.run(2.5, 0.125);
     while (ages.length <= s.age) ages.push(monthNo(s));
     if (watch && monthNo(s) !== last && (last = monthNo(s)) % 3 === 0) watch(s, sim);
   }

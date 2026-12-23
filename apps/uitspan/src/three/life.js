@@ -31,16 +31,16 @@ export function makePeople(scene) {
       const n = Math.min(MAX, ppl.length); for (const k in parts) parts[k].count = n;
       for (let i = 0; i < n; i++) {
         const p = ppl[i], a = moving ? p.act : 'idle', ph = t * 8.5 + p.id * 1.7, walk = a === 'walk', sw = walk ? Math.sin(ph) * 0.6 : 0, k = 0.92 + (p.id % 7) * 0.025, beat = (t * 1.5 + p.id * 0.37) % 1, hit = beat < 0.65 ? -0.5 - 2 * Math.sin((beat / 0.65) * 1.57) : -2.5 + 2 * ((beat - 0.65) / 0.35);
-        const busy = a === 'chop' || a === 'mine' || a === 'hammer' || a === 'build', lean = a === 'hoe' ? 0.35 : busy ? 0.12 + (beat > 0.65 ? 0.12 : 0) : 0;
+        const busy = a === 'beat' || a === 'chop' || a === 'mine' || a === 'hammer' || a === 'build', dig = a === 'hoe' || a === 'dig', wave = a === 'wave', lean = dig ? 0.35 : busy ? 0.12 + (beat > 0.65 ? 0.12 : 0) : 0;
         q.setFromAxisAngle(Y, p.h); if (lean) q.multiply(new THREE.Quaternion().setFromAxisAngle(X, lean)); G.compose(v.set(p.x, heightAt(p.x, p.z) + (walk ? Math.abs(Math.sin(ph)) * 0.05 : 0), p.z), q, s3.setScalar(k));
         for (const m of ['torso', 'head']) parts[m].setMatrixAt(i, G); for (const m of ['brim', 'crown']) parts[m].setMatrixAt(i, p.f || p.look ? Z : G); parts.kappie.setMatrixAt(i, p.f || p.look ? G : Z); parts.skirt.setMatrixAt(i, p.f ? G : Z);
         limb('legL', i, -0.09, 0.74, sw); limb('legR', i, 0.09, 0.74, -sw);
-        const hoe = -0.9 + Math.sin(t * 5 + p.id) * 0.35, held = busy ? hit : a === 'hoe' ? hoe : a === 'aim' ? -1.45 : a === 'herd' ? -0.7 : p.carry ? -2.5 : sw * 0.9;
-        limb('armL', i, -0.24, 1.26, busy ? hit * 0.85 : a === 'hoe' ? hoe - 0.2 : a === 'aim' ? -1.3 : p.carry ? -2.5 : -sw * 0.9 + (a === 'idle' ? Math.sin(t * 1.3 + p.id) * 0.08 : 0)); limb('armR', i, 0.24, 1.26, held);
-        const tool = busy || a === 'hoe' || a === 'aim' || a === 'herd';
-        if (tool) { H.compose(v.set(-0.05, -0.5, 0.18), q.setFromAxisAngle(X, a === 'herd' ? 0.7 : 1.45), one); H.premultiply(O); parts.shaft.setMatrixAt(i, H); parts.blade.setMatrixAt(i, a === 'aim' || a === 'herd' ? Z : H); } else { parts.shaft.setMatrixAt(i, Z); parts.blade.setMatrixAt(i, Z); }
+        const hoe = -0.9 + Math.sin(t * 5 + p.id) * 0.35, held = busy ? hit : dig ? hoe : wave ? -2.6 + Math.sin(t * 9 + p.id) * 0.5 : a === 'aim' ? -1.45 : a === 'herd' ? -0.7 : p.carry ? -2.5 : sw * 0.9;
+        limb('armL', i, -0.24, 1.26, busy ? hit * 0.85 : dig ? hoe - 0.2 : wave ? -2.6 + Math.cos(t * 9 + p.id) * 0.5 : a === 'aim' ? -1.3 : p.carry ? -2.5 : -sw * 0.9 + (a === 'idle' ? Math.sin(t * 1.3 + p.id) * 0.08 : 0)); limb('armR', i, 0.24, 1.26, held);
+        const tool = busy || dig || a === 'aim' || a === 'herd';
+        if (tool) { H.compose(v.set(-0.05, -0.5, 0.18), q.setFromAxisAngle(X, a === 'herd' ? 0.7 : 1.45), one); H.premultiply(O); parts.shaft.setMatrixAt(i, H); parts.blade.setMatrixAt(i, a === 'beat' || a === 'aim' || a === 'herd' ? Z : H); } else { parts.shaft.setMatrixAt(i, Z); parts.blade.setMatrixAt(i, Z); }
         parts.load.setMatrixAt(i, p.carry ? G : Z);
-        const sk = SKIN[p.id % 3], sh = (p.f ? DRESS : SHIRT)[p.id % 6];
+        const sk = SKIN[p.id % 3], sh = (p.f ? DRESS : SHIRT)[(p.fam ?? p.id) % 6];
         parts.torso.setColorAt(i, sh); parts.armL.setColorAt(i, sh); parts.armR.setColorAt(i, sh); parts.skirt.setColorAt(i, sh); parts.head.setColorAt(i, sk); parts.brim.setColorAt(i, HAT[p.id % 3]); parts.crown.setColorAt(i, HAT[p.id % 3]); parts.kappie.setColorAt(i, KAPPIE); parts.legL.setColorAt(i, PANTS[p.id % 3]); parts.legR.setColorAt(i, PANTS[p.id % 3]); parts.shaft.setColorAt(i, a === 'aim' ? gun : wood); parts.blade.setColorAt(i, iron);
         if (p.look) { const k = SKIN2[p.id % 3], w = WRAP[p.look][p.id % 3]; parts.head.setColorAt(i, k); parts.armL.setColorAt(i, k); parts.armR.setColorAt(i, k); parts.legL.setColorAt(i, k); parts.legR.setColorAt(i, k); parts.torso.setColorAt(i, w); parts.skirt.setColorAt(i, HIDE[p.id % 3]); parts.kappie.setColorAt(i, HAIR); }
         if (p.carry) parts.load.setColorAt(i, loadCol[Object.keys(p.carry)[0]] || wood);

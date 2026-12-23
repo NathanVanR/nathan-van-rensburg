@@ -1,6 +1,8 @@
 // Everything that travels: traders who come to the settlement, and wagons you send to the towns.
 // Positions are part of the saved state. Plain JavaScript, no DOM, no three.js.
 import { MONTH, RES, TOWNS, LOT, WAGON_LOAD, PARTNERS } from './data.js';
+import { famOf } from './folk.js';
+import { mark } from './chronicle.js';
 import { N, X0, CS, CAMP, GROUND, NODES, cellAt, cellCentre } from './map.js';
 
 const SPEED = 3;                       // metres a second, for wagons and walkers alike
@@ -17,6 +19,7 @@ const worth = (town, o, buying) => Object.entries(o).reduce((n, [r, q]) => n + (
 export function quote(town, load, shop) { const earn = worth(town, load, false), cost = worth(town, shop, true); return { earn, cost, purse: Math.max(0, cost - earn), out: unitsOf(load), back: unitsOf(shop) }; }
 
 export function createRoad(s, { nav, occ, rng, say, built }) {
+  const ready = (p) => p.job === null && !p.hurt && !p.call, trader = (p) => (famOf(s, p.fam)?.skill === 'trade' ? 1 : 0);
   // Should this trader be in the valley right now?
   function due(who) {
     const m = s.t / MONTH, post = built(s, 'post') > 0;
@@ -66,7 +69,7 @@ export function createRoad(s, { nav, occ, rng, say, built }) {
     if (s.age < T.age) return 'Your settlement is too young for this road';
     if (s.treks.length >= MAX_TREKS) return 'Two wagons are already on the road';
     if (s.wagons < 1 && s.res.carts < 1) return 'You have no wagon to send';
-    if (s.ppl.filter((p) => p.job === null).length < CREW) return `You need ${CREW} free hands. Take someone off a job in Work`;
+    if (s.ppl.filter(ready).length < CREW) return `You need ${CREW} free hands. Take someone off a job in Work`;
     if (s.ppl.length < CREW + 4) return 'Too few people would be left at home';
     if (!q.out && !q.back) return 'Load something to sell, or choose something to bring back';
     if (q.out > WAGON_LOAD || q.back > WAGON_LOAD) return `A wagon carries ${WAGON_LOAD}`;
@@ -79,7 +82,7 @@ export function createRoad(s, { nav, occ, rng, say, built }) {
     const why = whyNotSend(town, load, shop); if (why) return why;
     const q = quote(town, load, shop), cart = s.res.carts >= 1; for (const [r, n] of Object.entries(load)) s.res[r] -= n; s.rds -= q.purse;
     if (cart) s.res.carts--; else s.wagons--;     // a new wagon goes first, because people sleep in the old ones
-    const crew = s.ppl.filter((p) => p.job === null).sort((a, b) => (a.carry ? 1 : 0) - (b.carry ? 1 : 0)).slice(0, CREW);
+    const crew = s.ppl.filter(ready).sort((a, b) => trader(b) - trader(a) || (a.carry ? 1 : 0) - (b.carry ? 1 : 0)).slice(0, CREW);
     for (const p of crew) { for (const [r, n] of Object.entries(p.carry || {})) s.res[r] += n; Object.assign(p, { q: [], carry: null, hold: 0, site: null, act: 'idle' }); }
     s.ppl = s.ppl.filter((p) => !crew.includes(p));
     const [x, z] = nav().nearestFree(campXZ[0], campXZ[1] + 7) || campXZ, total = TOWNS[town].months * MONTH;
@@ -94,7 +97,7 @@ export function createRoad(s, { nav, occ, rng, say, built }) {
     else if (r < 0.82) { t.luck = 0.8; say(s, `Too many wagons reached ${name} at once. Prices are low.`, 'bad'); }
   }
   function market(t) {
-    t.sold = true; let n = 0; t.earned = Math.floor(worth(t.town, t.load, false) * t.luck); t.purse += t.earned; const got = {};
+    t.sold = true; let n = 0; t.earned = Math.floor(worth(t.town, t.load, false) * t.luck * (t.crew.some(trader) ? 1.15 : 1)); t.purse += t.earned; const got = {};
     for (const q of Object.values(t.load)) if (q > 0) n++;
     for (const [r, q] of Object.entries(t.shop)) { const p = townPrice(t.town, r, true); let k = 0; while (k < q && t.purse >= p) { t.purse -= p; k += LOT; } if (k) { got[r] = k; n++; } }
     t.short = unitsOf(got) < unitsOf(t.shop); t.got = got; t.load = {}; s.trades += n;
@@ -102,7 +105,7 @@ export function createRoad(s, { nav, occ, rng, say, built }) {
   function home(t) {
     for (const [r, n] of Object.entries(t.got)) s.res[r] += n; s.rds += t.purse; if (t.cart) s.res.carts++; else s.wagons++;
     t.crew.forEach((p, i) => { Object.assign(p, { x: t.x + (i ? 1 : -1), z: t.z, h: t.h, job: null, q: [], act: 'idle' }); s.ppl.push(p); });
-    s.treks = s.treks.filter((o) => o !== t);
+    s.treks = s.treks.filter((o) => o !== t); if (!s.firstTrek) { s.firstTrek = 1; mark(s, '🐂', `The first wagon came home from ${TOWNS[t.town].name}.`, 'The year of the open road', 2); }
     const list = [...(t.purse >= 1 ? [`${Math.floor(t.purse)} rixdollars`] : []), ...Object.entries(t.got).map(([r, n]) => `${n} ${RES[r].name.toLowerCase()}`)];
     say(s, `The wagon is back from ${TOWNS[t.town].name} with ${list.length ? list.join(', ') : 'nothing to show for it'}.${t.short ? ' There was not enough money for everything on the list.' : ''}`, 'good');
   }

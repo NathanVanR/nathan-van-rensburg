@@ -6,7 +6,9 @@ import { townPrice, quote, awayOf } from './road.js';
 import { GROUND, NODES, N, CAMP } from './map.js';
 import { findSpot } from './bot.js';
 
-const fresh = () => createSim(newGame(3));
+// A quiet valley: no stories and no dangers, so each test looks at one thing.
+const calm = (s) => Object.assign(s, { nextStory: 1e9, nextCrisis: 1e9 });
+const fresh = () => createSim(calm(newGame(3)));
 const rich = (sim) => { for (const r of Object.keys(RES)) sim.state.res[r] = 110; sim.state.rds = 500; return sim; };
 const build = (sim, type) => { const p = findSpot(sim, type); assert.ok(p, 'a spot for ' + type); assert.equal(sim.place(type, p[0], p[1]), ''); return sim.state.bld.at(-1); };
 
@@ -50,8 +52,8 @@ test('maize planted in spring is harvested in autumn', () => {
 });
 
 test('a settlement that does nothing starves', () => {
-  const sim = fresh(); for (let i = 0; i < 400 && !sim.state.over; i++) { if (sim.state.ask) sim.answer(0); sim.run(5); }
-  assert.ok(sim.state.over); assert.equal(sim.state.ppl.length, 0);
+  const sim = fresh(); for (let i = 0; i < 400 && !sim.state.over; i++) { if (sim.state.ask) sim.answer(1); sim.run(5); }
+  assert.ok(sim.state.over); assert.ok(sim.state.ppl.length < 4); assert.match(sim.state.book.at(-1).text, /quiet/);
 });
 
 test('trade moves goods and money, and goodwill closes the door when it runs out', () => {
@@ -68,7 +70,7 @@ test('nobody can profit by buying from one partner and selling to another', () =
 });
 
 test('every decision can be answered either way', () => {
-  for (const k of Object.keys(ASK)) for (const i of [0, 1]) { const sim = rich(fresh()); sim.state.ask = k; sim.answer(i); assert.equal(sim.state.ask, null); sim.run(5); }
+  for (const k of Object.keys(ASK)) for (const i of ASK[k].opts.keys()) { const sim = rich(fresh()); sim.state.ask = k; sim.answer(i); assert.equal(sim.state.ask, null); sim.run(5); }
 });
 
 test('a saved game carries on exactly like the original', () => {
@@ -118,7 +120,7 @@ test('a wagon is only sent when it can be spared', () => {
 });
 
 test('a journey survives saving, a flood either way, and every kind of luck', () => {
-  for (let seed = 1; seed < 25; seed++) { let sim = rich(createSim(newGame(seed))); let s = sim.state; s.age = 2; s.t = MONTH * (seed % 12); s.week = Math.floor(s.t / 10); assert.equal(sim.send(seed % 2 ? 'pmb' : 'port', { wool: 30, hides: 10 }, { coffee: 10 }), '');
+  for (let seed = 1; seed < 25; seed++) { let sim = rich(createSim(calm(newGame(seed)))); let s = sim.state; s.age = 2; s.t = MONTH * (seed % 12); s.week = Math.floor(s.t / 10); assert.equal(sim.send(seed % 2 ? 'pmb' : 'port', { wool: 30, hides: 10 }, { coffee: 10 }), '');
     for (let i = 0; i < 400 && s.treks.length; i++) { if (s.ask) sim.answer(seed % 2); for (const r of ['maize', 'meat', 'timber']) s.res[r] = 100; sim.run(1); if (i % 40 === 0) { sim = createSim(JSON.parse(JSON.stringify(s))); s = sim.state; } }
     assert.equal(s.treks.length, 0, 'seed ' + seed); assert.ok(Number.isFinite(s.rds) && s.rds >= 0); }
 });
@@ -129,6 +131,10 @@ test('town goods cannot be resold at home for a profit, and towns do not buy wha
 });
 
 test('a game saved before journeys existed still loads', () => {
-  const old = JSON.parse(JSON.stringify(newGame(4))); delete old.vis; delete old.treks; delete old.res.coffee;
-  const sim = createSim(old); sim.run(MONTH * 2); assert.ok(Number.isFinite(old.merry) && old.res.coffee === 0); assert.ok(sim.open('smous'));
+  const old = JSON.parse(JSON.stringify(newGame(4))); delete old.vis; delete old.treks; delete old.res.coffee; delete old.fam; for (const p of old.ppl) delete p.fam;
+  const sim = createSim(old); calm(old); assert.equal(old.fam.length, 3); assert.ok(old.ppl.every((p) => old.fam.some((q) => q.id === p.fam))); sim.run(MONTH * 2); assert.ok(Number.isFinite(old.merry) && old.res.coffee === 0); assert.ok(sim.open('smous'));
+});
+
+test('people leave a little leather and cloth in store, so a big town can still earn its charter', () => {
+  const sim = rich(fresh()), s = sim.state; s.res.leather = 9; s.res.cloth = 3; for (let i = 0; i < 12; i++) { s.res.maize = 100; sim.run(MONTH); } assert.equal(s.res.leather, 6); assert.equal(s.res.cloth, 3);
 });
