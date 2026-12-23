@@ -22,9 +22,9 @@ export function makeDangers(scene, river, coarse) {
   const ground = inst(patch, new THREE.MeshStandardMaterial({ map: ctex(64, 64, (x) => { const g = x.createRadialGradient(32, 32, 8, 32, 32, 32); g.addColorStop(0, 'rgba(255,255,255,.95)'); g.addColorStop(0.55, 'rgba(255,255,255,.7)'); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(0, 0, 64, 64); }), transparent: true, depthWrite: false, roughness: 1, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), MAXG); ground.setColorAt(0, C.set(0)); ground.receiveShadow = true;
   const nrm = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0); let gsig = '';
   function lay(s) {
-    const c = s.crisis?.k === 'fire' ? s.crisis : null, sig = `${s.scar.length}|${c ? c.gone.length + ',' + c.cut.length : ''}`; if (sig === gsig) return; gsig = sig; let i = 0;
+    const c = s.crisis?.k === 'fire' ? s.crisis : null, sig = `${s.scar.length}|${s.brk.v}|${c ? c.gone.length + ',' + c.cut.length : ''}`; if (sig === gsig) return; gsig = sig; let i = 0;
     const cell = (k, cut) => { if (i >= MAXG) return; const [x, z] = xz(k), e = 0.9; nrm.set(heightAt(x - e, z) - heightAt(x + e, z), 2 * e, heightAt(x, z - e) - heightAt(x, z + e)).normalize(); const r = 0.85 + hash(k) * 0.35; ground.setMatrixAt(i, M.compose(P.set(x, heightAt(x, z) + 0.07, z), Q.setFromUnitVectors(up, nrm), S.set(r, 1, r))); const v = 0.75 + hash(k + 5) * 0.5; ground.setColorAt(i++, C.set(cut ? 0x7a5434 : 0x2b221c).multiplyScalar(v)); };
-    for (const k of s.scar) cell(k, false); if (c) { for (const k of c.gone) cell(k, false); for (const k of c.cut) cell(k, true); }
+    for (const k of s.brk.cut) cell(k, true); for (const k of s.scar) cell(k, false); if (c) { for (const k of c.gone) cell(k, false); for (const k of c.cut) cell(k, true); }
     ground.count = i; ground.instanceMatrix.needsUpdate = true; ground.instanceColor.needsUpdate = true;
   }
   /* smoke */

@@ -6,7 +6,7 @@ import { mark } from './chronicle.js';
 import { famOf, fullName, hasSkill } from './folk.js';
 
 export const CRISIS = {
-  fire: { em: '🔥', name: 'Veld fire', warn: 26, soon: 'Smoke on the hills. The wind is blowing it this way.', now: 'Fire! Beat it out before it reaches the buildings.', tap: 'Tap the map to choose where people cut a firebreak or fight the flames.' },
+  fire: { em: '🔥', name: 'Veld fire', warn: 34, soon: 'Smoke on the hills. The wind is blowing it this way.', now: 'Fire! Beat it out before it reaches the buildings.', tap: 'Tap the map to choose where people cut a firebreak or fight the flames.' },
   locusts: { em: '🦗', name: 'Locusts', warn: 20, soon: 'A brown cloud is growing in the north.', now: 'Locusts are eating the crops. Drive them off.', tap: 'Tap a field to defend it.' },
   lions: { em: '🦁', name: 'Lions', warn: 24, soon: 'Fresh lion tracks near the kraals.', now: 'Lions are at the kraal. Send at least three people together.', tap: 'Tap the map to choose where people stand guard.' },
   flood: { em: '🌊', name: 'Flood', warn: 30, soon: 'Heavy rain in the hills. The river is rising.', now: 'The river is over its banks. Keep the walls up.', tap: 'Tap a building to bank up earth around it.' },
@@ -18,7 +18,7 @@ const hyp = (a, b, x, z) => Math.hypot(a - x, b - z);
 const D8 = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]];
 
 export function createCrisis(s, h) {
-  const { rng, say, nav, occ, folk, centreOf, dims, cellsOf, remove, has, add } = h;
+  const { firebreak, rng, say, nav, occ, folk, centreOf, dims, cellsOf, remove, has, add } = h;
   const go = (x, z) => ({ k: 'go', x, z }), work = (t, act, x, z) => ({ k: 'work', t, act, fx: x, fz: z }), act = (op, o = {}) => ({ k: 'do', op, ...o });
   const byUid = (uid) => s.bld.find((b) => b.uid === uid), done = (b) => b.prog >= 1, pick = (a) => a[Math.floor(rng() * a.length)];
   const out = () => s.ppl.filter((p) => p.call && !p.hurt), all = () => [...out(), ...s.help];
@@ -32,7 +32,7 @@ export function createCrisis(s, h) {
 
   /* ----- people ----- */
   const canCome = (p) => !p.call && !p.hurt;
-  const willing = (p) => (famOf(s, p.fam)?.hap ?? 60) >= 30;
+  const willing = (p) => (famOf(s, p.fam)?.hap ?? 60) >= 20;
   function call(n) { // n more people, nearest to the danger first. Unhappy families stay at home.
     const c = s.crisis; if (!c) return 0; const [x, z] = c.rally || spot(), best = { fire: 'build', lions: 'hunt', flood: 'build', locusts: 'farm' }[c.k];
     const l = s.ppl.filter((p) => canCome(p) && willing(p)).sort((a, b) => hyp(a.x, a.z, x, z) - (skill(a) === best ? 14 : 0) - (famOf(s, a.fam)?.tmp === 'hot' ? 6 : 0) - (hyp(b.x, b.z, x, z) - (skill(b) === best ? 14 : 0) - (famOf(s, b.fam)?.tmp === 'hot' ? 6 : 0))).slice(0, n);
@@ -70,7 +70,7 @@ export function createCrisis(s, h) {
 
   /* ----- fire ----- */
   let burnt = new Set([...(s.crisis?.gone || []), ...(s.crisis?.cut || [])]);
-  const grassy = (k) => GROUND[k] === 0 && !burnt.has(k);
+  const grassy = (k) => GROUND[k] === 0 && !burnt.has(k) && !firebreak.has(k);
   function catches(k) { // 0 to 1: how readily this square burns
     if (!grassy(k)) return 0; const b = byUid(occ().get(k)); if (!b) return s.rain > 0 ? 0.6 : 1;
     if (BLD[b.type].kind === 'field') return b.stage === 'fallow' || b.prog < 1 ? 0 : 0.7; return TOUGH[b.type] ?? 0.9;
@@ -90,7 +90,7 @@ export function createCrisis(s, h) {
     const c = s.crisis; if (c.st === 'on' && !c.lit) { c.lit = 1; const [x, z] = c.from, n = Math.round(1 + 2.2 * c.pow); for (let q = -n; q <= n; q++) { const k = key(...cellAt(x - c.wind[1] * q * 1.6, z + c.wind[0] * q * 1.6)); if (grassy(k)) light(k); } }
     if (c.st !== 'on') return; const hush = c.t < 80 ? 1 : Math.max(0, 1 - (c.t - 80) / 15);
     for (const k of Object.keys(c.cells)) if ((c.cells[k] -= dt) <= 0) ash(+k);
-    if ((c.tick += dt) >= 0.5) { c.tick -= 0.5; const fast = 0.2 * Math.min(1.35, c.pow) * hush; for (const ks of Object.keys(c.cells)) { const k = +ks; for (const [a, b] of D8) { const i = (k % N) + a, j = Math.floor(k / N) + b; if (i < 1 || j < 1 || i >= N - 1 || j >= N - 1) continue; const q = key(i, j); if (c.cells[q]) continue; const f = catches(q); if (!f) continue; const dot = (a * c.wind[0] + b * c.wind[1]) / Math.hypot(a, b); const p = fast * (0.1 + Math.pow(Math.max(0, dot), 3)) * f * (guarded(q) ? 0.12 : 1); if (rng() < p) light(q); } } }
+    if ((c.tick += dt) >= 0.5) { c.tick -= 0.5; const fast = 0.165 * Math.min(1.35, c.pow) * hush; for (const ks of Object.keys(c.cells)) { const k = +ks; for (const [a, b] of D8) { const i = (k % N) + a, j = Math.floor(k / N) + b; if (i < 1 || j < 1 || i >= N - 1 || j >= N - 1) continue; const q = key(i, j); if (c.cells[q]) continue; let f = catches(q); const dot = (a * c.wind[0] + b * c.wind[1]) / Math.hypot(a, b); if (!f && firebreak.has(q) && !has('breaks') && dot > 0.6 && rng() < 0.0012 * hush) { const far = key(Math.max(1, Math.min(N - 2, i + a)), Math.max(1, Math.min(N - 2, j + b))); if (catches(far) && !c.cells[far]) { light(far); if (!c.leapt) { c.leapt = 1; say(s, 'Sparks have jumped the firebreak!', 'bad'); } } continue; } if (!f) continue; const p = fast * (0.1 + Math.pow(Math.max(0, dot), 3)) * f * (guarded(q) ? 0.12 : 1); if (rng() < p) light(q); } } }
     if (!Object.keys(c.cells).length) finish();
   }
   function planFire(p) {
@@ -98,7 +98,7 @@ export function createCrisis(s, h) {
     let best = null, bd = 1e9; for (const ks of l) { const [x, z] = XZ(+ks), d = hyp(x, z, p.x, p.z) + (r ? 1.2 * hyp(x, z, ...r) : 0.55 * hyp(x, z, ...HOME)) + ((+ks * 7 + p.id * 13) % 11) * 0.5; if (d < bd) { bd = d; best = [x, z]; } }
     if (best && (!r || hyp(...best, ...r) < 22)) { const L = Math.max(0.1, hyp(p.x, p.z, ...best)), e = near(best[0] + ((p.x - best[0]) / L) * 1.6, best[1] + ((p.z - best[1]) / L) * 1.6); p.q = [go(...e), work(1.5, 'beat', ...best), act('beat')]; return true; }
     // nothing to beat yet: cut a firebreak across the wind
-    const [bx, bz] = r || c.brk; let cell = null, cd = 1e9; for (let q = -9; q <= 9; q++) for (const w of [0, 1]) { const k = key(...cellAt(bx - c.wind[1] * q * CS + c.wind[0] * w * CS, bz + c.wind[0] * q * CS + c.wind[1] * w * CS)); if (GROUND[k] !== 0 || burnt.has(k) || occ().has(k) || c.cells[k]) continue; const d = Math.abs(q) + w * 0.4 + ((k + p.id * 5) % 7) * 0.45; if (d < cd) { cd = d; cell = k; } }
+    const [bx, bz] = r || c.brk; let cell = null, cd = 1e9; for (let q = -9; q <= 9; q++) for (const w of [0, 1]) { const k = key(...cellAt(bx - c.wind[1] * q * CS + c.wind[0] * w * CS, bz + c.wind[0] * q * CS + c.wind[1] * w * CS)); if (!grassy(k) || occ().has(k) || c.cells[k]) continue; const d = Math.abs(q) + w * 0.4 + ((k + p.id * 5) % 7) * 0.45; if (d < cd) { cd = d; cell = k; } }
     if (cell === null) { p.q = [go(...near(bx + spread(4), bz + spread(4))), work(1.5, 'idle', ...c.from)]; return true; }
     const [x, z] = XZ(cell); p.q = [go(...near(x, z)), work(2, 'dig', x, z + 1), act('cut', { cell })]; return true;
   }
@@ -182,8 +182,9 @@ export function createCrisis(s, h) {
     const deed = !hero ? '' : { fire: b ? `${who} beat out the flames at the ${BLD[b.type].name.toLowerCase()}.` : `${who} fought it longest.`, locusts: `${who} would not leave the field.`, lions: `${who} drove them off.`, flood: b ? `${who} kept the water out of the ${BLD[b.type].name.toLowerCase()}.` : `${who} worked on the walls to the end.` }[c.k];
     const harm = lost.length ? `We lost ${lost.length > 1 ? lost.slice(0, -1).join(', ') + ' and ' + lost.at(-1) : lost[0]}.` : c.k === 'lions' ? (c.took ? `They took ${c.took} ${c.took > 1 ? 'animals' : 'animal'}.` : 'They took nothing.') : c.k === 'locusts' ? (c.ate > 1.2 ? 'Most of the crop was gone.' : c.ate > 0.35 ? 'Part of the crop was gone.' : 'The crop was saved.') : c.crop ? 'Some of the crop was gone.' : 'No building was lost.';
     const text = `${{ fire: 'A veld fire came over the hills.', locusts: 'Locusts came out of the north.', lions: 'Lions came to the kraals.', flood: 'The river burst its banks.' }[c.k]} ${harm}${deed ? ' ' + deed : ''}${c.friends ? ' Our Hlubi neighbours came to help.' : ''}`;
-    mark(s, K.em, text, hero && !lost.length ? `The year ${who} ${{ fire: 'stopped the fire', locusts: 'saved the harvest', lions: 'faced the lions', flood: 'held back the river' }[c.k]}` : `The year of the ${{ fire: 'fire', locusts: 'locusts', lions: 'lions', flood: 'flood' }[c.k]}`, 3 + lost.length);
-    if (hero) folk.hap(hero.fam, 9); if (!c.most) for (const f of s.fam) folk.hap(f.id, lost.length ? -20 : -8); else if (c.most) for (const f of s.fam) folk.hap(f.id, 3);
+    if (c.k === 'fire' && firebreak.share() > 0.6 && !c.lost.length) c.held = 1;
+    mark(s, K.em, text + (c.held ? ' The firebreak did its work.' : ''), hero && !lost.length ? `The year ${who} ${{ fire: 'stopped the fire', locusts: 'saved the harvest', lions: 'faced the lions', flood: 'held back the river' }[c.k]}` : `The year of the ${{ fire: 'fire', locusts: 'locusts', lions: 'lions', flood: 'flood' }[c.k]}`, 3 + lost.length);
+    if (hero) folk.hap(hero.fam, 9); if (!c.most) for (const f of s.fam) folk.hap(f.id, lost.length ? -10 : -3); else if (c.most) for (const f of s.fam) folk.hap(f.id, 3);
     if (c.k === 'fire') s.scar = [...c.gone, ...c.cut]; if (c.friends) s.good.hlubi = Math.min(100, s.good.hlubi + 3);
     say(s, `${K.name} over. ${harm}${deed ? ' ' + deed : ''}`, lost.length ? 'bad' : 'good'); s.done = { k: c.k, text, bad: lost.length > 0, id: s.uid++ };
     for (const p of [...s.ppl, ...s.help]) { delete p.call; delete p.deed; delete p.saw; if (p.act !== 'walk' || p.look) p.q = []; } s.crisis = null;
@@ -197,6 +198,6 @@ export function createCrisis(s, h) {
     plan(p) { const c = s.crisis; if (!c) return false; return { fire: planFire, locusts: planLocusts, lions: planLions, flood: planFlood }[c.k](p); },
     planHelp(p) { if (this.plan(p)) return; const e = near(-12, -40); if (hyp(p.x, p.z, ...e) < 3) { s.help = s.help.filter((o) => o !== p); return; } p.q = [go(...e)]; },
     month(n, m) { if (s.scar.length && m >= 1 && m <= 6) s.scar = s.scar.filter(() => rng() < 0.45); if (s.crisis || s.ask || n < s.nextCrisis) return; const o = options(m); if (!o.length) return; let r = rng() * o.reduce((a, b) => a + b[1], 0); for (const [k, w] of o) { r -= w; if (r <= 0) { start(k); return; } } },
-    step(dt) { heal(); const c = s.crisis; if (!c) return; if (c.st === 'warn') { if ((c.left -= dt) <= 0) { c.st = 'on'; c.t = 0; say(s, CRISIS[c.k].now, 'bad'); neighbours(); } } else c.t += dt; ({ fire, locusts, lions, flood })[c.k](dt); },
+    step(dt) { heal(); const c = s.crisis; if (!c) return; if (c.st === 'warn') { if ((c.left -= dt) <= 0) { c.st = 'on'; c.t = 0; say(s, CRISIS[c.k].now, 'bad'); neighbours(); if (!out().length) { const n = call(Math.max(3, Math.ceil(s.ppl.length * 0.2))); c.most = 0; c.self = n; } } } else c.t += dt; ({ fire, locusts, lions, flood })[c.k](dt); },
   };
 }

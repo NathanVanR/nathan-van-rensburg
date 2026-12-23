@@ -2,6 +2,7 @@
 import { BLD, TECH } from './data.js';
 import { N, NODES, cellAt, CAMP, riverX, X0, CS } from './map.js';
 import { unitsOf } from './road.js';
+import { BREAK_JOB, breakers } from './firebreak.js';
 import { createSim, newGame, needsOf, freeHands, workersOf, canAfford, bedsOf, foodOf, monthNo, centreOf, askOf } from './sim.js';
 
 export function findSpot(sim, type) {
@@ -31,6 +32,8 @@ const LEARN = ['bible', 'riempie', 'manure', 'yoke', 'plough', 'bellows', 'treat
 function mind(sim) {
   const s = sim.state, c = s.crisis, D = sim.danger;
   for (const f of s.fam) if (f.want?.k === 'give' && s.res[f.want.r] > f.want.n * 1.5) sim.folk.give(f.id);
+  for (const f of s.fam) if (f.warn) sim.folk.parcel(f.id); if (s.fam.some((f) => f.warn) && foodOf(s) > s.ppl.length * 4) sim.folk.feast();
+  if (s.t > 40 * 4 && freeHands(s) > 1 && breakers(s) < 2) sim.assign(BREAK_JOB, 1);
   if (!c) return; const want = Math.min(30, Math.ceil(s.ppl.length * 0.6)); if (D.called() < want) D.call(want - D.called());
   if (c.k === 'lions' && D.special().ok && s.res.timber > 30) D.doSpecial();
 }

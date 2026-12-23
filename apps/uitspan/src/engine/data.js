@@ -80,7 +80,7 @@ export const BRANCH = [['land', '🌽', 'Land'], ['craft', '🔨', 'Craft'], ['f
 export const TECH = {
   manure: { br: 'land', age: 0, name: 'Kraal manure', cost: { timber: 8 }, time: 40, desc: 'Fields give 20% more.' },
   plough: { br: 'land', age: 1, req: 'manure', name: 'Ox-drawn plough', cost: { timber: 14, iron: 2 }, time: 60, desc: 'Planting and harvesting go 50% faster.' },
-  breaks: { br: 'land', age: 1, name: 'Firebreaks', cost: { timber: 10 }, time: 45, desc: 'Veld fires no longer reach the town.' },
+  breaks: { br: 'land', age: 1, name: 'Controlled burning', cost: { timber: 10 }, time: 45, desc: 'Firebreaks are cut twice as fast, sparks no longer jump them, and grass near buildings is slower to catch.' },
   furrow: { br: 'land', age: 2, req: 'plough', name: 'Irrigation furrow', cost: { timber: 20, stone: 20 }, time: 80, desc: 'Drought no longer slows your crops, and they give 15% more.' },
   merino: { br: 'land', age: 2, name: 'Merino rams', cost: { rds: 25 }, time: 70, desc: 'Sheep give 50% more wool.' },
   graft: { br: 'land', age: 3, req: 'furrow', name: 'Grafted orchards', cost: { timber: 20, rds: 15 }, time: 80, desc: 'Orchards give 50% more fruit.' },
