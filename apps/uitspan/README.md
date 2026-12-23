@@ -19,6 +19,8 @@ npm run build
 - `src/three/` draws it. `kit.js` merges each model into one or two meshes, `models.js` has one builder per building, `land.js` is terrain and plants, `life.js` is people, animals and smoke, `dangers.js` is flames, locusts, lions and flood water, `world.js` is camera, input and daylight.
 - `src/App.jsx` is the interface.
 
+Updates: the game opens from its stored copy, so it works without internet. `src/updates.js` looks for a new version on opening and on coming back to the front, reloads on the title screen, and offers a button during play. `public/takeover.js` runs in the service worker and reloads pages too old to know this. The menu and title screen show the version.
+
 The whole game state is JSON and is saved in the browser under `uitspan.save`. If the shape of the state changes, raise `v` in `newGame` and in `load`.
 
 One month is 40 seconds at normal speed. After changing numbers in `data.js`, run the tests: the bot must still reach a town. `play(seed, 14, null, true)` plays without looking after families or dangers, and should do clearly worse.

@@ -1,6 +1,6 @@
 // The settlement itself: people, buildings, seasons and trade. Plain JavaScript, no DOM, no three.js.
 // The whole state is JSON, so saving is JSON.stringify(state).
-import { MONTH, MONTHS, SEASONS, START_YEAR, RES, FOODS, AGES, BLD, CROP, TECH, PARTNERS, LOT, NAMES_M, NAMES_F } from './data.js';
+import { NEXT_HOME, MONTH, MONTHS, SEASONS, START_YEAR, RES, FOODS, AGES, BLD, CROP, TECH, PARTNERS, LOT, NAMES_M, NAMES_F } from './data.js';
 import { N, CS, X0, CAMP, GROUND, NODES, nodePos, cellCentre, cellAt, riverX, mulberry32 } from './map.js';
 import { createNav } from './nav.js';
 import { createRoad, awayOf } from './road.js';
@@ -25,7 +25,11 @@ export const dims = (type, rot) => (rot % 2 ? { w: BLD[type].d, d: BLD[type].w }
 export function centreOf(b) { const { w, d } = dims(b.type, b.rot); return [X0 + (b.ix + w / 2) * CS, X0 + (b.iz + d / 2) * CS]; }
 export const capOf = (s) => 120 * (s.bld.reduce((n, b) => n + (BLD[b.type].store && b.prog >= 1 ? 1 : 0), 0));
 export const foodOf = (s) => FOODS.reduce((n, f) => n + s.res[f], 0);
-export const bedsOf = (s) => s.wagons * 4 + s.bld.reduce((n, b) => n + (b.prog >= 1 ? BLD[b.type].beds || 0 : 0), 0);
+// The home people can sleep in here now. While a home is being upgraded they stay in the old one.
+export const homeOf = (b) => { const t = b.prog >= 1 ? b.type : b.was && b.was.type; return t && BLD[t].beds ? BLD[t] : null; };
+export const bedsOf = (s) => s.wagons * 4 + s.bld.reduce((n, b) => n + (homeOf(b)?.beds || 0), 0);
+// You pay only for what the new home needs beyond the old one.
+export const upgradeCost = (type) => { const o = {}, old = BLD[type].cost; for (const [r, n] of Object.entries(BLD[NEXT_HOME[type]].cost)) if (n > (old[r] || 0)) o[r] = n - (old[r] || 0); return o; };
 export const workersOf = (s, uid) => s.ppl.filter((p) => p.job === uid).length;
 export const popOf = (s) => s.ppl.length + awayOf(s);   // people on the road still belong here
 export const isFree = (p) => p.job === null && !p.hurt && !p.call;
@@ -47,7 +51,7 @@ export function watered(s, b) {
 export function qualityParts(s) {
   const pop = Math.max(1, s.ppl.length), kinds = FOODS.filter((f) => s.res[f] > pop * 0.15).length;
   let left = pop, homes = 0;
-  const beds = s.bld.filter((b) => b.prog >= 1 && BLD[b.type].beds).map((b) => ({ n: BLD[b.type].beds, q: BLD[b.type].comfort - (watered(s, b) ? 0 : 0.2) })).sort((a, b) => b.q - a.q);
+  const beds = s.bld.filter(homeOf).map((b) => ({ n: homeOf(b).beds, q: homeOf(b).comfort - (watered(s, b) ? 0 : 0.2) })).sort((a, b) => b.q - a.q);
   for (const b of beds) { const n = Math.min(left, b.n); homes += n * b.q; left -= n; }
   homes = (homes + Math.min(left, s.wagons * 4) * 0.12) / pop;
   const cover = (type) => Math.min(1, (built(s, type) * 70) / pop);
@@ -120,14 +124,14 @@ export function createSim(state) {
   }
 
   /* ----- placing ----- */
-  function whyNot(type, ix, iz, rot) {
+  function whyNot(type, ix, iz, rot, self) {   // self: a building that is making way for this one
     const { w, d } = dims(type, rot), B = BLD[type]; let wet = false;
     if (ix < 1 || iz < 1 || ix + w > N - 1 || iz + d > N - 1) return 'Outside the valley';
     for (let j = iz; j < iz + d; j++) for (let i = ix; i < ix + w; i++) {
       const k = j * N + i;
       if (GROUND[k] === 1 || GROUND[k] === 3) return 'That is in the river';
       if (GROUND[k] === 2) return 'Too steep here';
-      if (occ.has(k)) return 'Something is already here';
+      if (occ.has(k) && occ.get(k) !== self) return 'Something is already here';
     }
     for (const n of NODES) if (['stone', 'clay', 'coal'].includes(n.type) && s.nodes[n.id] > 0) { const [i, j] = cellAt(n.x, n.z); if (i >= ix && i < ix + w && j >= iz && j < iz + d) return `${n.type === 'stone' ? 'Rocks are' : 'A deposit is'} in the way`; }
     if (B.water) { for (let j = iz - 1; j <= iz + d; j++) for (let i = ix - 1; i <= ix + w; i++) if (GROUND[j * N + i] === 1) wet = true; if (!wet) return 'Must stand beside the river'; }
@@ -140,15 +144,34 @@ export function createSim(state) {
   function place(type, ix, iz, rot = 0) {
     if (!unlocked(type) || !canAfford(s, BLD[type].cost)) return 'Not enough goods';
     const why = whyNot(type, ix, iz, rot); if (why) return why;
-    pay(s, BLD[type].cost);
-    const { w, d } = dims(type, rot);
-    for (const n of NODES) if ((n.type === 'tree' || n.type === 'reeds') && s.nodes[n.id] > 0) { const [i, j] = cellAt(n.x, n.z); if (i >= ix && i < ix + w && j >= iz && j < iz + d) { add(s, n.type === 'tree' ? 'timber' : 'reeds', s.nodes[n.id] * 0.5); s.nodes[n.id] = 0; s.grow[n.id] = -1; } }
+    pay(s, BLD[type].cost); clearTrees(type, ix, iz, rot);
     s.bld.push({ uid: s.uid++, type, ix, iz, rot, prog: 0 }); rebuild();
     for (const p of s.ppl) if (p.job === null && p.act !== 'build' && !p.carry) p.q = [];
     return '';
   }
+  // Rebuild a home as the next kind, growing to whichever side has room.
+  function upgradeSpot(b) {
+    const type = NEXT_HOME[b.type], a = dims(b.type, b.rot); let best = null;
+    for (const rot of [b.rot, (b.rot + 1) % 4]) { const n = dims(type, rot); if (best) break; for (let iz = b.iz + a.d - n.d; iz <= b.iz; iz++) for (let ix = b.ix + a.w - n.w; ix <= b.ix; ix++) { if (whyNot(type, ix, iz, rot, b.uid)) continue; let tight = 0; for (let j = iz - 1; j <= iz + n.d; j++) for (let i = ix - 1; i <= ix + n.w; i++) { const u = occ.get(j * N + i); if (u !== undefined && u !== b.uid) tight++; } if (!best || tight < best.tight) best = { ix, iz, rot, tight }; } }
+    return best;
+  }
+  function whyNotUpgrade(uid) {
+    const b = byUid(uid), type = b && NEXT_HOME[b.type]; if (!type) return 'This cannot be upgraded'; if (b.prog < 1) return 'Still being built';
+    if (BLD[type].age > s.age) return `Needs ${AGES[BLD[type].age].name}`; if (!unlocked(type)) return `First learn ${TECH[BLD[type].tech].name}`;
+    if (!upgradeSpot(b)) return 'No room to grow. It needs one more open row beside it'; if (!canAfford(s, upgradeCost(b.type))) return 'Not enough goods'; return '';
+  }
+  function upgrade(uid) {
+    const why = whyNotUpgrade(uid); if (why) return why; const b = byUid(uid), p = upgradeSpot(b), paid = upgradeCost(b.type), type = NEXT_HOME[b.type];
+    pay(s, paid); clearTrees(type, p.ix, p.iz, p.rot); b.was = { type: b.type, ix: b.ix, iz: b.iz, rot: b.rot, paid }; Object.assign(b, { type, ix: p.ix, iz: p.iz, rot: p.rot, prog: 0 }); rebuild();
+    for (const q of s.ppl) if (q.job === null && q.act !== 'build' && !q.carry && !q.call) q.q = []; return '';
+  }
+  function clearTrees(type, ix, iz, rot) {
+    const { w, d } = dims(type, rot);
+    for (const n of NODES) if ((n.type === 'tree' || n.type === 'reeds') && s.nodes[n.id] > 0) { const [i, j] = cellAt(n.x, n.z); if (i >= ix && i < ix + w && j >= iz && j < iz + d) { add(s, n.type === 'tree' ? 'timber' : 'reeds', s.nodes[n.id] * 0.5); s.nodes[n.id] = 0; s.grow[n.id] = -1; } }
+  }
   function remove(uid, lost = false, back = 0.5) {
     const b = s.bld.find((o) => o.uid === uid); if (!b || b.type === 'camp') return;
+    if (b.was && b.prog < 1 && !lost) { for (const [r, n] of Object.entries(b.was.paid)) add(s, r, n); const { type, ix, iz, rot } = b.was; Object.assign(b, { type, ix, iz, rot, prog: 1 }); delete b.was; for (const p of s.ppl) if (p.site === uid) { p.site = null; p.q = []; } rebuild(); return; }   // cancelled: the old home stays
     const k = lost ? 0 : b.prog < 1 ? 1 : back; for (const [r, n] of Object.entries(BLD[b.type].cost)) if (r !== 'rds') add(s, r, n * k);
     s.bld = s.bld.filter((o) => o !== b);
     for (const p of s.ppl) if (p.job === uid || p.q.some((q) => q.uid === uid)) { if (p.job === uid) p.job = null; p.q = []; }
@@ -279,7 +302,7 @@ export function createSim(state) {
       if (B.cull && b.n > B.cap * 0.75) { b.n -= 1; for (const [r, n] of Object.entries(B.cull)) p.carry[r] = (p.carry[r] || 0) + n; } },
   };
   function finish(b) {
-    const B = BLD[b.type]; b.prog = 1;
+    const B = BLD[b.type]; b.prog = 1; delete b.was;
     if (B.kind === 'field') Object.assign(b, { stage: 'fallow', p: 0, left: 0, dmg: 0 });
     if (B.kind === 'herd') b.n = B.start;
     say(s, `${B.name} finished.`);
@@ -325,7 +348,7 @@ export function createSim(state) {
     const was = s.hungry; s.hungry = stock < need; if (s.hungry && !was) say(s, 'There is not enough food. People are going hungry.', 'bad');
     s.cold = false;
     if (isWinter(s)) {
-      const homes = s.bld.filter((b) => b.prog >= 1 && BLD[b.type].beds).length; let fuel = (homes * 0.45 + Math.max(0, pop - (bedsOf(s) - s.wagons * 4)) * 0.22) * (has(s, 'coalfire') ? 0.5 : 1);
+      const homes = s.bld.filter(homeOf).length; let fuel = (homes * 0.45 + Math.max(0, pop - (bedsOf(s) - s.wagons * 4)) * 0.22) * (has(s, 'coalfire') ? 0.5 : 1);
       if (has(s, 'coalfire') || s.res.coal > 40) { const c = Math.min(s.res.coal, fuel); s.res.coal -= c; fuel -= c; }
       const t = Math.min(s.res.timber, fuel); s.res.timber -= t; s.cold = fuel - t > 0.01; if (s.cold) say(s, 'No firewood left. The nights are bitterly cold.', 'bad');
     }
@@ -342,6 +365,7 @@ export function createSim(state) {
     const n = monthNo(s), m = monthOf(s), pop = s.ppl.length;
     if (m === 9) { say(s, s.age ? 'Winter is here. Homes need firewood and herds need fodder.' : 'Winter is here. Homes need firewood.'); let frost = 0; for (const b of s.bld) if (BLD[b.type].kind === 'field' && CROP[BLD[b.type].crop].frost && b.stage === 'grow') { b.stage = 'fallow'; b.p = 0; frost++; } if (frost) say(s, `Frost killed ${frost} unripe ${frost > 1 ? 'crops' : 'crop'}.`, 'bad'); }
     if (m === 0) { s.winters++; s.away = false; say(s, 'Spring. You made it through the winter. Time to plant.', 'good'); if (s.winters === 1) mark(s, '❄️', 'We came through the first winter.', 'The first winter', 2); for (const b of s.bld) if (b.type === 'maize' && b.stage === 'ripe') { b.stage = 'fallow'; b.p = 0; } }
+    if ((m === 5 || m === 8) && firebreak.share() < 0.6) say(s, `${m === 5 ? 'The grass is drying, and fires come from June' : 'Fires can come from next month'}. The firebreak is ${Math.floor(firebreak.share() * 100)}% cut. Put people on it in Work.`, 'bad');
     if (m === 6 && s.age >= 1 && s.bld.some((b) => b.n > 0 && b.type !== 'coop')) s.ask = 'grazing';
     if (s.drought > 0 && --s.drought === 0) say(s, 'Rain at last. The drought is over.', 'good');
     if (s.rain > 0) s.rain--;
@@ -405,7 +429,7 @@ export function createSim(state) {
   const run = (sec, dt = 0.1) => { for (let t = 0; t < sec; t += dt) step(dt); };
 
   rebuild();
-  return { state: s, step, run, place, whyNot, remove, assign, salvage, study, canStudy, advance, open, price, lotOf, trade, gift, send: road.send, whyNotSend: road.whyNotSend, answer, unlocked, folk, danger, firebreak, occupied: (i, j) => occ.get(j * N + i), get nav() { return nav; } };
+  return { state: s, step, run, place, upgrade, whyNotUpgrade, whyNot, remove, assign, salvage, study, canStudy, advance, open, price, lotOf, trade, gift, send: road.send, whyNotSend: road.whyNotSend, answer, unlocked, folk, danger, firebreak, occupied: (i, j) => occ.get(j * N + i), get nav() { return nav; } };
 }
 
 export function cellsOf(type, ix, iz, rot) { const { w, d } = dims(type, rot), out = []; for (let j = iz; j < iz + d; j++) for (let i = ix; i < ix + w; i++) out.push(j * N + i); return out; }

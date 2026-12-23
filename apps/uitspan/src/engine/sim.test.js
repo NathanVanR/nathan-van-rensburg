@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createSim, newGame, foodOf, monthOf, workersOf, cellsOf, ASK, dateOf } from './sim.js';
+import { createSim, newGame, bedsOf, foodOf, monthOf, workersOf, cellsOf, ASK, dateOf } from './sim.js';
 import { BLD, TECH, RES, AGES, CROP, PARTNERS, TOWNS, MONTH } from './data.js';
 import { townPrice, quote, awayOf } from './road.js';
 import { GROUND, NODES, N, CAMP } from './map.js';
@@ -137,4 +137,17 @@ test('a game saved before journeys existed still loads', () => {
 
 test('people leave a little leather and cloth in store, so a big town can still earn its charter', () => {
   const sim = rich(fresh()), s = sim.state; s.res.leather = 9; s.res.cloth = 3; for (let i = 0; i < 12; i++) { s.res.maize = 100; sim.run(MONTH); } assert.equal(s.res.leather, 6); assert.equal(s.res.cloth, 3);
+});
+
+test('a home is upgraded where it stands: people keep their beds, and only the difference is paid', () => {
+  const sim = rich(fresh()), s = sim.state, b = build(sim, 'hut'); b.prog = 1; const cell = [b.ix, b.iz], beds = bedsOf(s), t = { ...s.res }; assert.match(sim.whyNotUpgrade(b.uid), /Settlement/); s.age = 2;
+  assert.equal(sim.upgrade(b.uid), ''); assert.equal(b.type, 'clayhouse'); assert.equal(bedsOf(s), beds, 'nobody loses a bed'); assert.deepEqual([t.timber - s.res.timber, t.clay - s.res.clay, t.reeds - s.res.reeds], [4, 24, 2]); assert.equal(sim.occupied(...cell), b.uid);
+  sim.remove(b.uid); assert.equal(b.type, 'hut'); assert.equal(b.prog, 1); assert.deepEqual([b.ix, b.iz], cell); assert.equal(s.res.clay, t.clay); assert.equal(bedsOf(s), beds);
+  sim.upgrade(b.uid); for (let i = 0; i < 60 && b.prog < 1; i++) sim.run(2); assert.equal(b.prog, 1); assert.equal(b.was, undefined); assert.equal(bedsOf(s), beds + 2);
+  for (const r of Object.keys(RES)) s.res[r] = 110; assert.ok(sim.whyNotUpgrade(b.uid)); s.age = 3; assert.match(sim.whyNotUpgrade(b.uid), /Masonry/); s.tech.masonry = 1; assert.equal(sim.upgrade(b.uid), ''); const c = createSim(JSON.parse(JSON.stringify(s))); assert.equal(bedsOf(c.state), beds + 2); for (let i = 0; i < 90 && b.prog < 1; i++) sim.run(2); assert.equal(bedsOf(s), beds + 4); assert.match(sim.whyNotUpgrade(b.uid), /cannot/);
+});
+
+test('a home that is hemmed in says so, and a burnt half-built upgrade is gone', () => {
+  const sim = rich(fresh()), s = sim.state, b = build(sim, 'hut'); b.prog = 1; s.age = 2; for (let j = b.iz - 1; j <= b.iz + 2; j += 3) for (let i = b.ix - 1; i <= b.ix + 3; i++) s.bld.push({ uid: s.uid++, type: 'well', ix: i, iz: j, rot: 0, prog: 1 }); for (const i of [b.ix - 1, b.ix + 3]) for (const j of [b.iz, b.iz + 1]) s.bld.push({ uid: s.uid++, type: 'well', ix: i, iz: j, rot: 0, prog: 1 });
+  const c = createSim(s); assert.match(c.whyNotUpgrade(b.uid), /No room/); s.bld = s.bld.filter((o) => o.type !== 'well'); const d = createSim(s); assert.equal(d.upgrade(b.uid), ''); d.remove(b.uid, true); assert.ok(!s.bld.includes(b));
 });

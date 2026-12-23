@@ -2,19 +2,21 @@ import { useEffect, useReducer, useRef, useState } from 'react';
 import { createWorld } from './three/world.js';
 import { createMusic } from './audio/music.js';
 import { quote, townPrice, unitsOf, CREW } from './engine/road.js';
-import { createSim, newGame, popOf, dateOf, foodOf, bedsOf, capOf, freeHands, workersOf, needsOf, qualityParts, canAfford, centreOf, dims, toolFactor, watered, monthOf, askOf, has } from './engine/sim.js';
+import { createSim, newGame, upgradeCost, popOf, dateOf, foodOf, bedsOf, capOf, freeHands, workersOf, needsOf, qualityParts, canAfford, centreOf, dims, toolFactor, watered, monthOf, askOf, has } from './engine/sim.js';
 import { CRISIS } from './engine/crisis.js';
 import { SKILL, TEMPER, famOf, fullName, membersOf, mood, the, The, wantText, whyUnhappy, feastCost, PARCEL } from './engine/folk.js';
 import { BREAK_JOB, BREAK_SLOTS, breakers } from './engine/firebreak.js';
 import { chapters, storyText } from './engine/chronicle.js';
-import { RES, AGES, BLD, CATS, TECH, BRANCH, PARTNERS, TOWNS, WAGON_LOAD, LOT, MONTH, CROP, MONTHS } from './engine/data.js';
+import { NEXT_HOME, RES, AGES, BLD, CATS, TECH, BRANCH, PARTNERS, TOWNS, WAGON_LOAD, LOT, MONTH, CROP, MONTHS } from './engine/data.js';
 import { cellAt, N, NODE_NAME } from './engine/map.js';
 import { findSpot } from './engine/bot.js';
+import { VERSION, onUpdate } from './updates.js';
 
 const KEY = 'uitspan.save';
 const load = () => { try { const s = JSON.parse(localStorage.getItem(KEY)); return s && s.v === 1 && !s.over ? s : null; } catch { return null; } };
 const save = (s) => { try { localStorage.setItem(KEY, JSON.stringify(s)); } catch { /* private mode: play without saving */ } };
 const MUSIC = 'uitspan.music', wantsMusic = () => { try { return localStorage.getItem(MUSIC) !== 'off'; } catch { return true; } };
+const version = `Version of ${new Date(`${VERSION}Z`).toLocaleString('en-ZA', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })}`;
 const n0 = (v) => Math.floor(v + 0.001);
 const costText = (c) => Object.entries(c).map(([r, n]) => ({ r, n, em: r === 'rds' ? '🪙' : RES[r].em, name: r === 'rds' ? 'rixdollars' : RES[r].name }));
 const haveOf = (s, r) => (r === 'rds' ? s.rds : s.res[r]);
@@ -38,7 +40,7 @@ function hint(s) {
   return null;
 }
 const statusOf = (s, b) => {
-  const B = BLD[b.type]; if (b.prog < 1) return `Being built: ${n0(b.prog * 100)}%`;
+  const B = BLD[b.type]; if (b.prog < 1) return b.was ? `Being upgraded: ${n0(b.prog * 100)}%. People still sleep here.` : `Being built: ${n0(b.prog * 100)}%`;
   if (B.kind === 'field') { const C = CROP[B.crop]; if (b.stage === 'fallow') return b.p > 0 ? `Planting: ${n0(b.p * 100)}%` : b.why || `Plant from ${MONTHS[C.from]} to ${MONTHS[C.to]}`; if (b.stage === 'grow') return b.rest ? 'Resting until next season' : `Growing: ${n0(b.p * 100)}%${b.dmg ? `, ${n0(b.dmg * 100)}% damaged` : ''}`; return `Ready: ${n0(b.left)} left to harvest`; }
   if (B.kind === 'herd') return `${n0(b.n)} of ${B.cap} animals${b.why ? `. ${b.why}` : ''}`;
   if (B.beds) return `Sleeps ${B.beds}. ${watered(s, b) ? 'Has clean water.' : 'Far from water: build a well nearby.'}`;
@@ -85,6 +87,11 @@ export default function App() {
   useEffect(() => { const c = s.crisis, id = c ? c.k + c.pow : null; if (id === alarm.current) return; alarm.current = id; if (!c || intro) return; setGhost(null); setSel(null); setTab(null); if (spd > 1) setSpd(1); const [x, z] = c.k === 'fire' ? [c.brk[0] * 0.8, c.brk[1] * 0.8] : S.danger.spot(); world.current.focus(x, z, 62); });
   useEffect(() => { if (!toast) return; const t = setTimeout(() => setToast(null), 4200); return () => clearTimeout(t); }, [toast]);
 
+  // A new version: load it at once on the title screen, or offer it during play.
+  const [fresher, setFresher] = useState(false), update = () => { save(sim.current.state); location.reload(); };
+  useEffect(() => onUpdate(() => setFresher(true)), []);
+  useEffect(() => { if (fresher && intro) update(); }, [fresher, intro]);
+
   function start(fresh) {
     if (fresh) { sim.current = createSim(newGame(1 + Math.floor(Math.random() * 1e6))); seen.current = 1e9; world.current.setSim(sim.current); seen.current = sim.current.state.log[0].id; save(sim.current.state); if (import.meta.env.DEV) window.uitspan.sim = sim.current; }
     if (music) band.current.set(true);
@@ -128,7 +135,7 @@ export default function App() {
         <div className="side"><button className="round" aria-label="Zoom in" onClick={() => world.current.zoom(0.75)}>+</button><button className="round" aria-label="Zoom out" onClick={() => world.current.zoom(1.33)}>−</button><button className="round" aria-label="Turn the view" onClick={() => world.current.turn(Math.PI / 4)}>⟳</button><button className="round" aria-label="Back to camp" onClick={() => world.current.resetCam()}>⛺</button></div>
 
         {tab === 'build' && <section className="sheet"><div className="cats">{CATS.map(([id, em, name]) => <button key={id} className={cat === id ? 'on' : ''} onClick={() => setCat(id)}>{em} {name}</button>)}</div>
-          <div className="cards">{Object.entries(BLD).filter(([, b]) => b.cat === cat).map(([id, b]) => { const lock = !S.unlocked(id), n = s.bld.filter((q) => q.type === id).length; return <button key={id} className={'card' + (lock ? ' lock' : canAfford(s, b.cost) ? '' : ' poor')} disabled={lock} onClick={() => choose(id)}><span className="em">{b.em}{n > 0 && <em>{n}</em>}</span><b>{b.name}</b><span className="bl">{b.desc}</span>{lock ? <span className="cost">🔒 {b.age > s.age ? AGES[b.age].name : TECH[b.tech].name}</span> : <Cost s={s} cost={b.cost} />}</button>; })}</div></section>}
+          <div className="cards">{cat === 'home' && Object.keys(NEXT_HOME).map((t) => { const l = s.bld.filter((b) => b.type === t && b.prog >= 1); if (!l.length) return null; const can = l.find((b) => !S.whyNotUpgrade(b.uid)), whys = l.map((b) => S.whyNotUpgrade(b.uid)), why = can ? '' : whys.find((w) => w === 'Not enough goods') || whys[0], to = BLD[NEXT_HOME[t]]; return <button key={'up' + t} className={'card' + (can ? '' : ' poor')} disabled={!can} onClick={() => { S.upgrade(can.uid); const [x, z] = centreOf(can); world.current.focus(x, z, 38); flash(`Upgrading a ${BLD[t].name.toLowerCase()}`); tick(); }}><span className="em">⬆️<em>{l.length}</em></span><b>Upgrade a {BLD[t].name.toLowerCase()}</b><span className="bl">Becomes a {to.name.toLowerCase()} on the same spot, for {to.beds} people instead of {BLD[t].beds}.{why && ` ${why}.`}</span><Cost s={s} cost={upgradeCost(t)} /></button>; })}{cat === 'land' && <button className="card" onClick={() => { if (!breakers(s)) for (let i = 0; i < 3; i++) S.assign(BREAK_JOB, 1); if (!breakers(s)) flash('Nobody is free. Take someone off another job first.', 'bad'); setTab('work'); tick(); }}><span className="em">🔥{breakers(s) > 0 && <em>{breakers(s)}</em>}</span><b>Firebreak</b><span className="bl">A ring of bare earth round the village, to stop veld fires. Puts up to 3 free people on it.</span><span className="cost">{n0(S.firebreak.share() * 100)}% cut</span></button>}{Object.entries(BLD).filter(([, b]) => b.cat === cat).map(([id, b]) => { const lock = !S.unlocked(id), n = s.bld.filter((q) => q.type === id).length; return <button key={id} className={'card' + (lock ? ' lock' : canAfford(s, b.cost) ? '' : ' poor')} disabled={lock} onClick={() => choose(id)}><span className="em">{b.em}{n > 0 && <em>{n}</em>}</span><b>{b.name}</b><span className="bl">{b.desc}</span>{lock ? <span className="cost">🔒 {b.age > s.age ? AGES[b.age].name : TECH[b.tech].name}</span> : <Cost s={s} cost={b.cost} />}</button>; })}</div></section>}
 
         {tab === 'work' && <section className="sheet pad"><h2>Work <small>{freeHands(s)} free hands build and wait for jobs</small></h2><p className="fine">Tools: {toolFactor(s) > 0.95 ? 'everyone has good tools.' : `worn. Work is ${n0((1 - toolFactor(s)) * 100)}% slower.`}</p>
           <Firebreak s={s} S={S} tick={tick} />
@@ -151,11 +158,13 @@ export default function App() {
 
         {selB && !tab && !ghost && <section className="bar"><div className="info"><b>{BLD[selB.type].em} {BLD[selB.type].name}</b><span>{selB.type === 'camp' ? BLD.camp.desc : statusOf(s, selB)}</span></div>
           {selB.prog >= 1 && BLD[selB.type].slots > 0 && <Jobs s={s} b={selB} S={S} tick={tick} />}
-          <div className="btns">{selB.type === 'camp' ? <button className="ic grow" disabled={!s.wagons} onClick={() => { if (bedsOf(s) - 4 < s.ppl.length) return flash('People still sleep in that wagon. Build homes first.', 'bad'); S.salvage(); tick(); }}>Break up a wagon for iron ({s.wagons} left)</button> : <button className="ic no grow" onClick={() => setAsk2(selB.uid)}>{selB.prog < 1 ? 'Cancel building' : 'Take down'}</button>}<button className="ic" onClick={() => setSel(null)}>Close</button></div></section>}
+          {selB.prog >= 1 && NEXT_HOME[selB.type] && (() => { const to = BLD[NEXT_HOME[selB.type]], why = S.whyNotUpgrade(selB.uid); return <button className="up" disabled={!!why} onClick={() => { const e = S.upgrade(selB.uid); if (e) return flash(e, 'bad'); setSel(null); tick(); }}><span><b>⬆️ Upgrade to a {to.name.toLowerCase()}</b><small>Sleeps {to.beds} instead of {BLD[selB.type].beds}{why && `. ${why}`}</small></span><Cost s={s} cost={upgradeCost(selB.type)} /></button>; })()}
+          <div className="btns">{selB.type === 'camp' ? <button className="ic grow" disabled={!s.wagons} onClick={() => { if (bedsOf(s) - 4 < s.ppl.length) return flash('People still sleep in that wagon. Build homes first.', 'bad'); S.salvage(); tick(); }}>Break up a wagon for iron ({s.wagons} left)</button> : <button className="ic no grow" onClick={() => setAsk2(selB.uid)}>{selB.was ? 'Cancel upgrade' : selB.prog < 1 ? 'Cancel building' : 'Take down'}</button>}<button className="ic" onClick={() => setSel(null)}>Close</button></div></section>}
 
         {ghost && <section className="bar"><div className="info"><b>{BLD[ghost.type].em} {BLD[ghost.type].name}</b><span className={ghost.why ? 'bad' : 'ok'}>{ghost.why || 'Good spot. Drag to move it.'}</span></div><div className="btns"><button className="ic no" onClick={() => setGhost(null)}>Cancel</button><button className="ic" onClick={turn}>⟳ Turn</button><button className="go" disabled={!!ghost.why} onClick={build}>Build here</button></div></section>}
 
         {!ghost && !selB && <nav className="tabs">{[['build', '🏗️', 'Build'], ['work', '🧑‍🌾', 'Work'], ['learn', '📖', 'Learn'], ['trade', '⚖️', 'Trade'], ['folk', '👪', 'People'], ['town', '🏘️', 'Town']].map(([id, em, name]) => <button key={id} className={tab === id ? 'on' : ''} onClick={() => open(id)}><i>{em}{id === 'work' && freeHands(s) > 0 && <em>{freeHands(s)}</em>}{id === 'folk' && asking > 0 && <em>{asking}</em>}{id === 'trade' && s.vis.some((v) => S.open(v.who)) && <em>{s.vis.filter((v) => S.open(v.who)).length}</em>}</i>{name}</button>)}</nav>}
+        {fresher && playing && !s.crisis && !tab && !ghost && !selB && <button className="fresh" onClick={update}>✨ A new version is ready. <b>Update now</b></button>}
         {toast && <div key={toast.k} className={'toast ' + toast.tone} role="status">{toast.text}</div>}
       </>}
 
@@ -163,14 +172,14 @@ export default function App() {
         <ul className="how"><li><b>Drag</b> to look around, <b>pinch</b> to zoom, <b>twist</b> to turn.</li><li>Tap <b>Build</b>, choose something, and people will put it up.</li><li>Plant in <b>spring</b>, harvest in <b>autumn</b>, and store food and firewood for <b>winter</b>.</li><li>Look after your <b>families</b>, and when danger comes, <b>call people</b> and tap where they should go.</li></ul>
         <div className="btns">{hadSave.current && <button className="go" onClick={() => start(false)}>Continue</button>}<button className={hadSave.current ? 'ic' : 'go'} onClick={() => (hadSave.current && !sure ? setSure(true) : start(true))}>{!hadSave.current ? 'Unyoke the oxen' : sure ? 'Erase saved town?' : 'Start again'}</button></div>
         <button className="ic tune" aria-pressed={music} onClick={toggleMusic}>{music ? '🎵 Music on' : '🔇 Music off'}</button>
-        <p className="fine">A story game, not a history lesson. Hlubi, Zulu and other communities lived in and used this region long before the wagons came. Your valley is imagined, and your neighbours are not far away.</p></div></div>}
+        <p className="fine">A story game, not a history lesson. Hlubi, Zulu and other communities lived in and used this region long before the wagons came. Your valley is imagined, and your neighbours are not far away.</p><p className="fine">{version}</p></div></div>}
       {!intro && ask && <div className="modal"><div className="panel" role="dialog" aria-modal="true"><div className="crest">{ask.em}</div><h2>{ask.title}</h2><p>{ask.text}</p>{ask.opts.map((o, i) => <button key={i} className="opt" disabled={!o.ok} onClick={() => { S.answer(i); tick(); }}><b>{o.t}</b><span>{o.d}{!o.ok && ' You do not have enough.'}</span></button>)}</div></div>}
       {age !== null && <div className="modal"><div className="panel intro" role="dialog" aria-modal="true"><div className="crest">{age === 'won' ? '🏛️' : ['⛺', '🛖', '🏠', '⛪', '🏛️'][age]}</div><h2>{age === 'won' ? 'You built a town' : AGES[age].name}</h2><p>{age === 'won' ? `It took until ${date.month} ${date.year}. ${popOf(s)} people call it home. You can keep playing for as long as you like.` : AGES[age].line}</p>{age === 'won' && <Years s={s} />}{age !== 'won' && <p className="fine">New: {Object.values(BLD).filter((b) => b.age === age && b.cat && !b.tech).map((b) => b.name).join(', ')}.</p>}<button className="go full" onClick={() => setAge(null)}>Carry on</button></div></div>}
       {s.over && !intro && <div className="modal"><div className="panel intro" role="dialog" aria-modal="true"><div className="crest">🌾</div><h2>The valley is quiet again</h2><p>{s.over}</p><Years s={s} /><button className="go full" onClick={() => start(true)}>Try again</button></div></div>}
-      {ask2 && <div className="modal"><div className="panel" role="dialog" aria-modal="true"><h2>Take it down?</h2><p>{s.bld.find((b) => b.uid === ask2)?.prog < 1 ? 'You get all the goods back.' : 'You get half the goods back. This cannot be undone.'}</p><div className="btns"><button className="ic grow" onClick={() => setAsk2(null)}>Keep it</button><button className="go" onClick={() => { S.remove(ask2); setAsk2(null); setSel(null); }}>Take down</button></div></div></div>}
+      {ask2 && <div className="modal"><div className="panel" role="dialog" aria-modal="true"><h2>{s.bld.find((b) => b.uid === ask2)?.was ? 'Cancel the upgrade?' : 'Take it down?'}</h2><p>{s.bld.find((b) => b.uid === ask2)?.was ? 'The old home stays, and you get the goods back.' : s.bld.find((b) => b.uid === ask2)?.prog < 1 ? 'You get all the goods back.' : 'You get half the goods back. This cannot be undone.'}</p><div className="btns"><button className="ic grow" onClick={() => setAsk2(null)}>{s.bld.find((b) => b.uid === ask2)?.was ? 'Keep upgrading' : 'Keep it'}</button><button className="go" onClick={() => { S.remove(ask2); setAsk2(null); setSel(null); }}>{s.bld.find((b) => b.uid === ask2)?.was ? 'Cancel upgrade' : 'Take down'}</button></div></div></div>}
       {menu && <div className="modal"><div className="panel" role="dialog" aria-modal="true"><h2>{date.month} {date.year}</h2><div className="log">{s.log.slice(0, 12).map((l) => <p key={l.id} className={l.tone}>{l.text}</p>)}</div>
         <div className="row"><span>Music</span><button className="ic" aria-pressed={music} onClick={toggleMusic}>{music ? 'On' : 'Off'}</button></div>
-        <div className="row"><span>Shadows and sharpness</span><button className="ic" onClick={() => { world.current.setQuality(low ? 'high' : 'low'); setLow(!low); }}>{low ? 'Low' : 'High'}</button></div><p className="fine">Your game is saved on this device.</p>
+        <div className="row"><span>Shadows and sharpness</span><button className="ic" onClick={() => { world.current.setQuality(low ? 'high' : 'low'); setLow(!low); }}>{low ? 'Low' : 'High'}</button></div><p className="fine">Your game is saved on this device. {version}.</p>
         <div className="btns"><button className="ic no" onClick={() => { save(s); hadSave.current = true; setMenu(false); setSpd(0); setIntro(true); }}>Title screen</button><button className="go" onClick={() => setMenu(false)}>Back to the valley</button></div></div></div>}
     </div>
   );

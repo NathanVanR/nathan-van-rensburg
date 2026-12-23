@@ -69,6 +69,8 @@ export const BLD = {
 };
 
 // from/to: planting window in month numbers (0 = September). grow: months.
+// What each home can be rebuilt as, on the same spot.
+export const NEXT_HOME = { hut: 'clayhouse', clayhouse: 'stonehouse' };
 export const CROP = {
   veg: { out: 'veg', from: 11, to: 6, grow: 2.2, yield: 28, plant: 14, frost: 1 },
   maize: { out: 'maize', from: 0, to: 3, grow: 4.6, yield: 110, plant: 34, frost: 1, extra: { fodder: 0.3 } },
