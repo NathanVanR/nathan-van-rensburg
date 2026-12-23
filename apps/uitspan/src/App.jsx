@@ -4,7 +4,8 @@ import { createMusic } from './audio/music.js';
 import { quote, townPrice, unitsOf, CREW } from './engine/road.js';
 import { createSim, newGame, popOf, dateOf, foodOf, bedsOf, capOf, freeHands, workersOf, needsOf, qualityParts, canAfford, centreOf, dims, toolFactor, watered, monthOf, askOf, has } from './engine/sim.js';
 import { CRISIS } from './engine/crisis.js';
-import { SKILL, TEMPER, famOf, fullName, membersOf, mood, the, The, wantText } from './engine/folk.js';
+import { SKILL, TEMPER, famOf, fullName, membersOf, mood, the, The, wantText, whyUnhappy, feastCost, PARCEL } from './engine/folk.js';
+import { BREAK_JOB, BREAK_SLOTS, breakers } from './engine/firebreak.js';
 import { chapters, storyText } from './engine/chronicle.js';
 import { RES, AGES, BLD, CATS, TECH, BRANCH, PARTNERS, TOWNS, WAGON_LOAD, LOT, MONTH, CROP, MONTHS } from './engine/data.js';
 import { cellAt, N, NODE_NAME } from './engine/map.js';
@@ -32,6 +33,7 @@ function hint(s) {
     if (!n('hut')) return ['hut', 'Build a hartbeeshuisie. Wagons are cold in winter.'];
     if (!n('veg')) return ['veg', 'Plant a vegetable patch. It grows quickly.'];
   }
+  if (m >= 5 && m <= 9 && n('hut') && !breakers(s) && s.brk.cut.length < 25) return ['firebreak', 'Fires come from June to September. Put people on the firebreak before then.'];
   if (s.age === 1 && !n('forge')) return ['forge', 'Build a Field forge. Tools wear out, and worn tools slow everyone.'];
   return null;
 }
@@ -65,7 +67,7 @@ export default function App() {
       const [i, j] = cellAt(x, z), uid = sim.current.occupied(i, j); setTab(null);
       if (uid) return setSel(uid); setSel(null);
       const guest = world.current.traderAt(x, z); if (guest) { setWho(guest); setFail(''); return setTab('trade'); }
-      const p = world.current.personAt(x, z); if (p) { const st = sim.current.state, f = famOf(st, p.fam), b = st.bld.find((q) => q.uid === p.job); return flash(`${fullName(st, p)}${p.hurt ? ', injured' : b ? `, at the ${BLD[b.type].name.toLowerCase()}` : ', free hands'}. ${The(f)}: ${mood(f).toLowerCase()}.`); }
+      const p = world.current.personAt(x, z); if (p) { const st = sim.current.state, f = famOf(st, p.fam), b = st.bld.find((q) => q.uid === p.job); return flash(`${fullName(st, p)}${p.hurt ? ', injured' : b ? `, at the ${BLD[b.type].name.toLowerCase()}` : p.job === BREAK_JOB ? ', on the firebreak' : ', free hands'}. ${The(f)}: ${mood(f).toLowerCase()}.`); }
       const n = world.current.nodeAt(x, z); if (n) flash(`${NODE_NAME[n.type]}: ${n0(sim.current.state.nodes[n.id])} left`);
     },
   };
@@ -101,7 +103,7 @@ export default function App() {
 
   const date = dateOf(s), food = foodOf(s), cap = capOf(s), needs = needsOf(s), ready = needs.every((n) => n.ok) && !s.won, tip = hint(s), next = needs.find((n) => !n.ok), selB = sel && s.bld.find((b) => b.uid === sel), months = food / Math.max(1, s.ppl.length * 1.44);
   const shown = ['timber', 'reeds', 'stone', 'clay', 'iron', 'tools', 'hides', 'wool', 'fodder', 'wheat', 'coal', 'leather', 'cloth', 'fruit', 'brandy', 'beer', 'carts'].filter((r, i) => i < 2 || r === 'tools' || r === 'iron' || s.res[r] >= 1);
-  const playing = !intro && !s.over && !s.ask && !age && !menu, ask = s.ask && askOf(s), asking = s.fam.filter((f) => f.want).length;
+  const playing = !intro && !s.over && !s.ask && !age && !menu, ask = s.ask && askOf(s), asking = s.fam.filter((f) => f.want || f.warn).length, warned = s.fam.find((f) => f.warn);
   const open = (t) => { setTab(tab === t ? null : t); setSel(null); setGhost(null); };
 
   return (
@@ -119,7 +121,8 @@ export default function App() {
         {playing && s.crisis && !ghost && !tab && <Danger s={s} S={S} tick={tick} look={() => { const [x, z] = S.danger.spot(); world.current.focus(x, z, 52); }} />}
         {playing && !s.crisis && !ghost && !tab && !selB && <div className="goal">
           {ready ? <><span><small>{s.age === 4 ? 'Everything is in place' : `Ready to become a ${AGES[s.age + 1].name.toLowerCase()}`}</small><b>{s.age === 4 ? 'Declare your town' : AGES[s.age + 1].line}</b></span><button className="go" onClick={() => { if (S.advance()) { setAge(s.won ? 'won' : s.age); } }}>{s.age === 4 ? 'Declare' : 'Advance'}</button></>
-            : tip ? <><span><small>Next step</small><b>{tip[1]}</b></span><button className="go" onClick={() => choose(tip[0])}>{BLD[tip[0]].em} Build</button></>
+            : warned ? <><span><small>Thinking of leaving</small><b>{The(warned)} are unhappy. There is time to change their minds.</b></span><button className="go" onClick={() => open('folk')}>Help them</button></>
+            : tip ? <><span><small>Next step</small><b>{tip[1]}</b></span><button className="go" onClick={() => (tip[0] === 'firebreak' ? open('work') : choose(tip[0]))}>{tip[0] === 'firebreak' ? 'Work' : `${BLD[tip[0]].em} Build`}</button></>
               : next && !s.won ? <><span><small>{AGES[s.age].name}: {needs.filter((n) => n.ok).length} of {needs.length} goals met</small><b>{next.text}{next.want > 1 ? ` (${next.have}/${next.want})` : ''}</b></span><button className="ic" onClick={() => open('town')}>Goals</button></> : null}
         </div>}
         <div className="side"><button className="round" aria-label="Zoom in" onClick={() => world.current.zoom(0.75)}>+</button><button className="round" aria-label="Zoom out" onClick={() => world.current.zoom(1.33)}>−</button><button className="round" aria-label="Turn the view" onClick={() => world.current.turn(Math.PI / 4)}>⟳</button><button className="round" aria-label="Back to camp" onClick={() => world.current.resetCam()}>⛺</button></div>
@@ -128,6 +131,7 @@ export default function App() {
           <div className="cards">{Object.entries(BLD).filter(([, b]) => b.cat === cat).map(([id, b]) => { const lock = !S.unlocked(id), n = s.bld.filter((q) => q.type === id).length; return <button key={id} className={'card' + (lock ? ' lock' : canAfford(s, b.cost) ? '' : ' poor')} disabled={lock} onClick={() => choose(id)}><span className="em">{b.em}{n > 0 && <em>{n}</em>}</span><b>{b.name}</b><span className="bl">{b.desc}</span>{lock ? <span className="cost">🔒 {b.age > s.age ? AGES[b.age].name : TECH[b.tech].name}</span> : <Cost s={s} cost={b.cost} />}</button>; })}</div></section>}
 
         {tab === 'work' && <section className="sheet pad"><h2>Work <small>{freeHands(s)} free hands build and wait for jobs</small></h2><p className="fine">Tools: {toolFactor(s) > 0.95 ? 'everyone has good tools.' : `worn. Work is ${n0((1 - toolFactor(s)) * 100)}% slower.`}</p>
+          <Firebreak s={s} S={S} tick={tick} />
           <div className="rows">{s.bld.filter((b) => b.prog >= 1 && BLD[b.type].slots).map((b) => <Jobs key={b.uid} s={s} b={b} S={S} tick={tick} name onName={() => { setTab(null); setSel(b.uid); const [x, z] = centreOf(b); world.current.focus(x, z, 32); }} />)}{!s.bld.some((b) => b.prog >= 1 && BLD[b.type].slots) && <p>No workplaces yet. Build Woodcutters first.</p>}</div></section>}
 
         {tab === 'learn' && <section className="sheet pad"><h2>Learn <small>{s.study ? `Learning ${TECH[s.study.id].name}` : 'Choose one thing at a time'}</small></h2>{s.study && <Bar v={1 - s.study.left / TECH[s.study.id].time} tone="gold" />}
@@ -185,13 +189,23 @@ function Danger({ s, S, tick, look }) {
 }
 const Years = ({ s }) => <div className="years">{chapters(s).map((c) => <p key={c.y}><b>{c.y}</b> {c.title}</p>)}</div>;
 function Folk({ s, S, tick, flash }) {
-  const [view, setView] = useState('fam'), months = (w) => Math.max(0, (w.by - s.t) / MONTH), list = s.fam.slice().sort((a, b) => (b.want ? 1 : 0) - (a.want ? 1 : 0) || a.hap - b.hap);
+  const [view, setView] = useState('fam'), months = (w) => Math.max(0, (w.by - s.t) / MONTH), parts = qualityParts(s), list = s.fam.slice().sort((a, b) => (b.warn ? 1 : 0) - (a.warn ? 1 : 0) || (b.want ? 1 : 0) - (a.want ? 1 : 0) || a.hap - b.hap);
   const copy = async () => { try { await navigator.clipboard.writeText(storyText(s)); flash('Your story is copied.', 'good'); } catch { flash('This browser would not copy it.', 'bad'); } };
   return <section className="sheet pad"><div className="cats flat top0"><button className={view === 'fam' ? 'on' : ''} onClick={() => setView('fam')}>👪 Families</button><button className={view === 'book' ? 'on' : ''} onClick={() => setView('book')}>📜 Chronicle</button></div>
-    {view === 'fam' ? <><p className="fine">Happy families work faster. Unhappy ones stay at home when danger comes, and in the end they leave.{s.feud && <b className="bad"> {The(famOf(s, s.feud.a))} and {the(famOf(s, s.feud.b))} are not speaking.</b>}</p>
+    {view === 'fam' ? <><p className="fine">Happy families work faster. Unhappy ones stay at home when danger comes, and in the end they leave. They always warn you months before.{s.feud && <b className="bad"> {The(famOf(s, s.feud.a))} and {the(famOf(s, s.feud.b))} are not speaking.</b>}</p>
+      <button className="ic feast" disabled={!S.folk.canFeast()} onClick={() => { S.folk.feast(); tick(); }}>🎻 Hold a feast for everyone<small>{s.feastAt !== undefined && s.t - s.feastAt < MONTH * 4 ? 'You can hold one every four months' : `Costs ${feastCost(s)} food. Every family is happier`}</small></button>
       <div className="fams">{list.map((f) => { const w = f.want, K = SKILL[f.skill], m = w && months(w), ok = w && w.k === 'give' && s.res[w.r] >= w.n; return <div key={f.id} className="fam"><div className="fh"><b>{K.em} {The(f)}</b><small>{membersOf(s, f.id).length} {membersOf(s, f.id).length > 1 ? 'people' : 'person'}, {mood(f).toLowerCase()}</small></div><Bar v={f.hap / 100} tone={f.hap >= 50 ? 'green' : f.hap >= 30 ? 'gold' : 'red'} /><p><b>{K.name}.</b> {K.d}. <b>{TEMPER[f.tmp].name}.</b> {TEMPER[f.tmp].d}</p>
+        {f.hap < 50 && <div className={'why' + (f.warn ? ' bad' : '')}><b>{f.warn ? 'Thinking of leaving. Why:' : 'Why they are unhappy:'}</b>{whyUnhappy(s, f, parts).map((t) => <span key={t}>{t}</span>)}</div>}
+        {f.hap < 60 && <button className="ic parcel" disabled={!S.folk.canParcel(f.id)} onClick={() => { S.folk.parcel(f.id); tick(); }}>🧺 {f.fed !== undefined && s.t - f.fed < MONTH * 2 ? 'Food sent' : `Send them ${PARCEL} food`}</button>}
         {w && <div className="want"><span>They ask for {wantText(w)}.<small>{m < 1 ? 'They will not wait much longer' : `They will wait about ${Math.round(m)} ${Math.round(m) > 1 ? 'months' : 'month'}`}</small></span>{w.k === 'give' ? <button className="go" disabled={!ok} onClick={() => { S.folk.give(f.id); tick(); }}>{ok ? 'Give' : `Have ${n0(s.res[w.r])}`}</button> : <small className="gold">Build one</small>}</div>}</div>; })}</div></>
       : <><div className="book">{chapters(s).reverse().map((c) => <div key={c.y}><h3>{c.y}: {c.title}</h3>{c.list.slice().reverse().map((e, i) => <p key={i}><i>{e.em}</i><span><small>{e.month}</small>{e.text}</span></p>)}</div>)}</div><button className="ic" onClick={copy}>Copy the story</button></>}</section>;
+}
+// The standing job of keeping a ring of bare earth open round the village.
+function Firebreak({ s, S, tick }) {
+  const n = breakers(s), done = n0(S.firebreak.share() * 100);
+  return <div className="brk"><div className="jobs"><span className="who"><b>🔥 Firebreak round the village</b><small>{done >= 100 ? 'The whole ring is open' : `${done}% cut`}{n ? '' : done ? '. Nobody is keeping it open' : '. Nobody is cutting it'}</small></span>
+    <button className="pm" aria-label="One fewer on the firebreak" disabled={!n} onClick={() => { S.assign(BREAK_JOB, -1); tick(); }}>−</button><b className="num">{n}/{BREAK_SLOTS}</b><button className="pm" aria-label="One more on the firebreak" disabled={n >= BREAK_SLOTS || !freeHands(s)} onClick={() => { S.assign(BREAK_JOB, 1); tick(); }}>+</button></div>
+    <Bar v={done / 100} tone={done > 80 ? 'green' : 'gold'} /><p className="fine">Fires come from June to September, and only a stray spark can cross bare earth. Grass grows back in the rains and the ring moves out as you build, so leave somebody on it. They help with building when it is done.</p></div>;
 }
 function Jobs({ s, b, S, tick, name, onName }) {
   const n = workersOf(s, b.uid), max = BLD[b.type].slots;

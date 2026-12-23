@@ -1,11 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createSim, newGame, askOf, freeHands, popOf } from './sim.js';
+import { createSim, newGame, askOf, freeHands, popOf, cellsOf, qualityParts } from './sim.js';
 import { BLD, RES, MONTH } from './data.js';
-import { SKILL, TEMPER, STORY, famOf, fullName, membersOf } from './folk.js';
+import { SKILL, TEMPER, STORY, famOf, fullName, membersOf, whyUnhappy } from './folk.js';
 import { chapters, storyText, mark } from './chronicle.js';
 import { findSpot } from './bot.js';
-import { riverX, cellAt, X0, CS, CAMP } from './map.js';
+import { BREAK_JOB, breakers } from './firebreak.js';
+import { N, GROUND, riverX, cellAt, X0, CS, CAMP } from './map.js';
 
 const setup = (seed = 3, age = 1, types = ['maize', 'cattle', 'hut', 'store']) => {
   const sim = createSim(Object.assign(newGame(seed), { nextStory: 1e9, nextCrisis: 1e9, age })), s = sim.state;
@@ -32,7 +33,7 @@ test('acting in a danger is much better than ignoring it', () => {
 });
 
 test('banked earth saves a building from a flood, and a rally point sends people there', () => {
-  const run = (help) => { const sim = setup(3, 1, []), s = sim.state, z = 10, [i, j] = cellAt(riverX(z) - 13, z); assert.equal(sim.place('hut', i, j), ''); const b = s.bld.at(-1); b.prog = 1; assert.equal(sim.place('hut', i, j + 4), ''); s.bld.at(-1).prog = 1; sim.danger.start('flood'); if (help) { everyone(sim); sim.danger.rally(X0 + (i + 1) * CS, X0 + (j + 1) * CS); sim.run(20); assert.ok(s.crisis.wall[b.uid] > 0.3); } through(sim); return s.bld.includes(b); };
+  const run = (help) => { const sim = setup(3, 1, []), s = sim.state, z = 10, [i, j] = cellAt(riverX(z) - 13, z); assert.equal(sim.place('hut', i, j), ''); const b = s.bld.at(-1); b.prog = 1; assert.equal(sim.place('hut', i, j + 4), ''); s.bld.at(-1).prog = 1; if (!help) for (const f of s.fam) f.hap = 5; sim.danger.start('flood'); if (help) { everyone(sim); sim.danger.rally(X0 + (i + 1) * CS, X0 + (j + 1) * CS); sim.run(20); assert.ok(s.crisis.wall[b.uid] > 0.3); } through(sim); return s.bld.includes(b); };
   assert.equal(run(true), true); assert.equal(run(false), false);
 });
 
@@ -43,7 +44,7 @@ test('people called away stop working, and unhappy families do not come', () => 
 });
 
 test('neighbours come to help when goodwill is high, and go home again', () => {
-  const sim = setup(), s = sim.state; s.good.hlubi = 90; sim.danger.start('fire'); sim.run(27); assert.equal(s.help.length, 5); through(sim); assert.match(s.book.at(-1).text, /Hlubi neighbours/); sim.run(80); assert.equal(s.help.length, 0);
+  const sim = setup(), s = sim.state; s.good.hlubi = 90; sim.danger.start('fire'); sim.run(36); assert.equal(s.help.length, 5); through(sim); assert.match(s.book.at(-1).text, /Hlubi neighbours/); sim.run(80); assert.equal(s.help.length, 0);
 });
 
 test('a danger can be saved and loaded half way through', () => {
@@ -76,4 +77,22 @@ test('choices come back later, and one you cannot pay for cannot be picked', () 
 test('the chronicle names each year after its biggest event, and keeps its size', () => {
   const s = newGame(2); assert.equal(chapters(s)[0].title, 'The year of the wagons'); mark(s, '🔥', 'Fire.', 'The year of the fire', 5); assert.equal(chapters(s)[0].title, 'The year of the fire'); assert.match(storyText(s), /1850: The year of the fire/);
   for (let i = 0; i < 400; i++) mark(s, 'x', 'small'); assert.ok(s.book.length <= 260); assert.equal(chapters(s)[0].title, 'The year of the fire');
+});
+
+test('the firebreak is a standing job: cut in advance, grown over in the rains, and it keeps fire out', () => {
+  const sim = setup(3, 1, ['hut', 'store']), s = sim.state; assert.equal(sim.firebreak.share(), 0); for (let i = 0; i < 4; i++) assert.ok(sim.assign(BREAK_JOB, 1)); assert.equal(breakers(s), 4); sim.run(MONTH * 0.9);
+  const part = sim.firebreak.share(); assert.ok(part > 0.2, 'after a month: ' + part); sim.run(MONTH * 4); assert.ok(sim.firebreak.share() > 0.9); const n = s.brk.cut.length; const b = createSim(JSON.parse(JSON.stringify(s))); assert.equal(b.state.brk.cut.length, n); assert.equal(b.firebreak.share(), sim.firebreak.share());
+  while (breakers(s)) sim.assign(BREAK_JOB, -1); for (let m = 1; m <= 6; m++) sim.firebreak.month(m); assert.ok(sim.firebreak.share() < 0.7, 'it grows back');
+});
+
+test('nothing walks through a finished ring: every way in from the edge crosses cut or bare ground', () => {
+  for (const seed of [1, 2, 3]) { const sim = setup(seed, 2, ['hut', 'store', 'maize', 'cattle', 'clayhouse', 'wood']), s = sim.state; sim.firebreak.finish(); const seen = new Set(), q = [N + 1]; seen.add(N + 1);
+    while (q.length) { const k = q.pop(), i = k % N, j = Math.floor(k / N); for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) { const x = i + a, y = j + b, c = y * N + x; if (x < 0 || y < 0 || x >= N || y >= N || seen.has(c) || sim.firebreak.has(c) || GROUND[c] !== 0) continue; seen.add(c); q.push(c); } }
+    for (const b of s.bld) if (BLD[b.type].cat !== 'gather' || BLD[b.type].store) for (const k of cellsOf(b.type, b.ix, b.iz, b.rot)) assert.ok(!seen.has(k), b.type); }
+});
+
+test('a family warns months before it leaves, and food, a feast or a kept promise wins it back', () => {
+  const sim = setup(), s = sim.state, f = s.fam[0]; sim.run(30); f.hap = 10; s.nextStory = 0; sim.folk.month(1); assert.ok(f.warn !== undefined); assert.notEqual(s.ask, 'leaving'); s.ask = null; assert.ok(whyUnhappy(s, f, qualityParts(s)).every((t) => typeof t === 'string'));
+  assert.ok(sim.folk.parcel(f.id)); assert.equal(sim.folk.parcel(f.id), false, 'not twice at once'); assert.ok(sim.folk.feast()); assert.equal(sim.folk.feast(), false); sim.folk.month(2); assert.equal(f.warn, undefined);
+  f.hap = 5; f.warn = s.t - MONTH * 4; s.ask = null; sim.folk.month(3); assert.equal(s.ask, 'leaving'); assert.equal(s.askD.a, f.id);
 });

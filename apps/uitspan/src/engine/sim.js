@@ -6,6 +6,7 @@ import { createNav } from './nav.js';
 import { createRoad, awayOf } from './road.js';
 import { createFolk, newFamily, knack, famOf, membersOf, the, MAX_FAM, STORY } from './folk.js';
 import { createCrisis } from './crisis.js';
+import { createFirebreak, BREAK_JOB, BREAK_SLOTS, breakers } from './firebreak.js';
 import { mark } from './chronicle.js';
 
 export const REACH = 40;   // how far gatherers go from their building, in metres
@@ -105,7 +106,8 @@ export function createSim(state) {
   let nav, occ;
   const road = createRoad(s, { nav: () => nav, occ: () => occ, rng, say, built });
   const folk = createFolk(s, { rng: () => rng(s), say, add: (r, n) => add(s, r, n), unlocked: (t) => unlocked(t), spare: () => bedsOf(s) - popOf(s), settlers: (n) => settlers(n, true) });
-  const danger = createCrisis(s, { rng: () => rng(s), say, nav: () => nav, occ: () => occ, folk, centreOf, dims, cellsOf, has: (t) => has(s, t), add: (r, n) => add(s, r, n), remove: (...a) => remove(...a) });
+  const firebreak = createFirebreak(s, { rng: () => rng(s), nav: () => nav, has: (t) => has(s, t), cellsOf, wear: () => wear() });
+  const danger = createCrisis(s, { firebreak, rng: () => rng(s), say, nav: () => nav, occ: () => occ, folk, centreOf, dims, cellsOf, has: (t) => has(s, t), add: (r, n) => add(s, r, n), remove: (...a) => remove(...a) });
 
   function rebuild() {
     occ = new Map(); const walk = new Uint8Array(N * N);
@@ -114,7 +116,7 @@ export function createSim(state) {
     for (let k = 0; k < N * N; k++) walk[k] = (GROUND[k] === 0 || GROUND[k] === 3) && !solid.has(k) ? 1 : 0;
     nav = createNav({ walk, nx: N, nz: N, x0: X0, z0: X0, cs: CS });
     for (const p of [...s.ppl, ...s.help]) { if (!nav.free(p.x, p.z)) { const q = nav.nearestFree(p.x, p.z); if (q) [p.x, p.z] = q; } for (const st of p.q) delete st.path; }
-    road.rerouted();
+    road.rerouted(); firebreak.changed();
   }
 
   /* ----- placing ----- */
@@ -153,6 +155,7 @@ export function createSim(state) {
     rebuild();
   }
   function assign(uid, delta) {
+    if (uid === BREAK_JOB) { const p = delta > 0 ? s.ppl.filter(isFree)[0] : s.ppl.find((o) => o.job === BREAK_JOB); if (!p || (delta > 0 && breakers(s) >= BREAK_SLOTS)) return false; p.job = delta > 0 ? BREAK_JOB : null; p.q = []; delete p.dig; return true; }
     const b = s.bld.find((o) => o.uid === uid); if (!b || b.prog < 1) return false;
     if (delta > 0) {
       if (workersOf(s, uid) >= (BLD[b.type].slots || 0)) return false;
@@ -246,6 +249,7 @@ export function createSim(state) {
     if (p.hurt) { const c = campAt(), a = p.id * 2.4, e = nav.nearestFree(c[0] + Math.cos(a) * 6, c[1] + 5 + Math.sin(a) * 2) || c; p.q = [go(...e), work(8, 'rest', ...c)]; return; }
     if (p.call) { if (danger.plan(p)) return; delete p.call; }
     if (p.carry) { p.q = [goStore(p), act('drop')]; return; }
+    if (p.job === BREAK_JOB && firebreak.plan(p)) return;
     const b = p.job !== null && byUid(p.job);
     if (b && planJob(p, b)) return;
     // nothing to do at work: lend a hand on a building site
@@ -296,7 +300,7 @@ export function createSim(state) {
       if (!q.path.length) p.q.shift();
     } else if (q.k === 'work') {
       p.act = q.act; q.t -= dt * (q.act === 'idle' || q.act === 'rest' || p.call || p.look ? 1 : rate * knack(s, p, p.job === null ? null : byUid(p.job), q.act)); p.h = turn(p.h, Math.atan2(q.fx - p.x, q.fz - p.z), dt * 6); if (q.t <= 0) p.q.shift();
-    } else { p.q.shift(); (OPS[q.op] || danger.ops[q.op])(p, q); }
+    } else { p.q.shift(); (OPS[q.op] || firebreak.ops[q.op] || danger.ops[q.op])(p, q); }
   }
 
   /* ----- seasons ----- */
@@ -357,7 +361,7 @@ export function createSim(state) {
     if (beds > 0 && s.health > 45 && foodOf(s) > pop * 1.7 && rng(s) < 0.32 + s.quality / 150 + (has(s, 'nagmaal') ? 0.15 : 0)) {
       const k = Math.min(beds, 2 + Math.floor(rng(s) * (s.quality > 45 ? 4 : 2.4))); const was = s.fam.length, f = settlers(k), kin = s.fam.length === was; say(s, kin ? `A wagon came over the hill: ${k} more of ${the(f)}.` : `A wagon came over the hill. ${k > 1 ? `The ${f.nm}s have` : `${s.ppl.at(-1).nm} ${f.nm} has`} joined you.`, 'good'); if (!kin) mark(s, '🛞', `${k > 1 ? `The ${f.nm}s` : `${s.ppl.at(-1).nm} ${f.nm}`} came over the hill and stayed.`);
     }
-    folk.month(n); danger.month(n, m);
+    folk.month(n, m); firebreak.month(m); danger.month(n, m);
     if (!s.ask && !s.crisis && n - s.lastEvent >= 2 && rng(s) < 0.4) { s.lastEvent = n; happen(m); }
   }
 
@@ -401,7 +405,7 @@ export function createSim(state) {
   const run = (sec, dt = 0.1) => { for (let t = 0; t < sec; t += dt) step(dt); };
 
   rebuild();
-  return { state: s, step, run, place, whyNot, remove, assign, salvage, study, canStudy, advance, open, price, lotOf, trade, gift, send: road.send, whyNotSend: road.whyNotSend, answer, unlocked, folk, danger, occupied: (i, j) => occ.get(j * N + i), get nav() { return nav; } };
+  return { state: s, step, run, place, whyNot, remove, assign, salvage, study, canStudy, advance, open, price, lotOf, trade, gift, send: road.send, whyNotSend: road.whyNotSend, answer, unlocked, folk, danger, firebreak, occupied: (i, j) => occ.get(j * N + i), get nav() { return nav; } };
 }
 
 export function cellsOf(type, ix, iz, rot) { const { w, d } = dims(type, rot), out = []; for (let j = iz; j < iz + d; j++) for (let i = ix; i < ix + w; i++) out.push(j * N + i); return out; }

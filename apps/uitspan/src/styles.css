@@ -66,3 +66,5 @@ h1,h2,h3{font-family:Georgia,"Times New Roman",serif;margin:0}h2{font-size:20px;
 @media(max-width:560px){.tabs{gap:1px;padding:4px}.tabs button{font-size:11px;min-width:0}.fams{grid-template-columns:1fr}}
 @media(max-width:560px){.app:has(.danger) .speed{bottom:auto;top:calc(max(8px,var(--safe-t)) + 98px)}.app:has(.danger) .toast{top:calc(max(8px,var(--safe-t)) + 150px)}.app:has(.danger) .side{top:42%}}
 .app:has(.sheet) .toast{bottom:auto;top:calc(max(8px,var(--safe-t)) + 104px)}
+.brk{margin-bottom:10px}.brk .jobs{border-radius:12px 12px 0 0}.brk .track{border-radius:0;height:5px}
+.feast{width:100%;text-align:left;margin-bottom:9px;padding:8px 14px}.feast small{display:block;font-weight:400;font-size:12px;opacity:.85}.parcel{margin-top:8px;min-height:44px}.why{font-size:12.5px;line-height:1.4;margin-top:7px}.why b,.why span{display:block}
