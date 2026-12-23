@@ -84,6 +84,7 @@ const BEAST = {
   cattle: () => beast({ L: 0.9, H: 0.75, R: 0.36, c: 0x8a4526, c2: 0x74381e, horn: [1.5, 2.5, 0.7] }), cattle2: () => beast({ L: 0.9, H: 0.75, R: 0.36, c: 0xe6dcc8, c2: 0x3c2e28, patch: 0x3c2e28, horn: [1.5, 2.5, 0.7] }),
   sheep: () => beast({ L: 0.4, H: 0.46, R: 0.29, c: 0xe9e2d0, c2: 0xd8cdb6, leg: 0x51443a, head: 0x51443a }), goat: () => beast({ L: 0.48, H: 0.5, R: 0.19, c: 0xe8dfcd, c2: 0x8f4a2a, horn: [0.7, 2.6, -0.3] }),
   game: () => beast({ L: 0.6, H: 0.68, R: 0.22, c: 0x7a4730, c2: 0x5c3222, leg: 0xe4d6bd, head: 0xefe6d6, horn: [0.8, 3.6, -0.2] }), ox: () => beast({ L: 1, H: 0.82, R: 0.4, c: 0x9a5a30, c2: 0x7c4524, horn: [2, 2.7, 0.8] }),
+  lion() { const g = beast({ L: 0.75, H: 0.62, R: 0.26, c: 0xc79a55, c2: 0xb98a48, head: 0xc99c5a }); const m = sp(g, 0.36, 0x7a4a22, 0, 0.92, 0.58, 10, 8); m.scale.z = 0.7; return g; },
   chicken() { const g = new THREE.Group(); const b = sp(g, 0.15, 0xc27a3c, 0, 0.24, 0, 8, 6); b.scale.z = 1.25; cone(g, 0.1, 0.24, 0x5a3420, 0, 0.36, -0.19, 6).rotation.x = -0.7; sp(g, 0.075, 0xc27a3c, 0, 0.42, 0.15, 7, 5); bx(g, 0.02, 0.07, 0.08, 0xc23028, 0, 0.5, 0.15); cone(g, 0.025, 0.07, 0xe0b040, 0, 0.41, 0.25, 4).rotation.x = 1.57; for (const s of [-0.05, 0.05]) cy(g, 0.012, 0.012, 0.13, 0xe0b040, s, 0.06, 0, 4); return g; },
 };
 export const beastGeo = (k) => bake(BEAST[k]()).solid;

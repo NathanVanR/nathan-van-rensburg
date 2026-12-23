@@ -2,7 +2,10 @@ import { useEffect, useReducer, useRef, useState } from 'react';
 import { createWorld } from './three/world.js';
 import { createMusic } from './audio/music.js';
 import { quote, townPrice, unitsOf, CREW } from './engine/road.js';
-import { createSim, newGame, popOf, dateOf, foodOf, bedsOf, capOf, freeHands, workersOf, needsOf, qualityParts, canAfford, centreOf, dims, toolFactor, watered, monthOf, ASK, has } from './engine/sim.js';
+import { createSim, newGame, popOf, dateOf, foodOf, bedsOf, capOf, freeHands, workersOf, needsOf, qualityParts, canAfford, centreOf, dims, toolFactor, watered, monthOf, askOf, has } from './engine/sim.js';
+import { CRISIS } from './engine/crisis.js';
+import { SKILL, TEMPER, famOf, fullName, membersOf, mood, the, The, wantText } from './engine/folk.js';
+import { chapters, storyText } from './engine/chronicle.js';
 import { RES, AGES, BLD, CATS, TECH, BRANCH, PARTNERS, TOWNS, WAGON_LOAD, LOT, MONTH, CROP, MONTHS } from './engine/data.js';
 import { cellAt, N, NODE_NAME } from './engine/map.js';
 import { findSpot } from './engine/bot.js';
@@ -44,7 +47,7 @@ const statusOf = (s, b) => {
 export default function App() {
   const canvas = useRef(null), world = useRef(null), sim = useRef(null), speed = useRef(0), ghostRef = useRef(null), selRef = useRef(null);
   const [, tick] = useReducer((x) => x + 1, 0);
-  const [tab, setTab] = useState(null), [cat, setCat] = useState('home'), [ghost, setGhost_] = useState(null), [sel, setSel_] = useState(null), [spd, setSpd_] = useState(1), [intro, setIntro] = useState(true), [toast, setToast] = useState(null), [who, setWho] = useState('smous'), [menu, setMenu] = useState(false), [age, setAge] = useState(null), [fail, setFail] = useState(''), [low, setLow] = useState(false), [ask2, setAsk2] = useState(null), [sure, setSure] = useState(false), [music, setMusic] = useState(wantsMusic), band = useRef(null);
+  const [tab, setTab] = useState(null), [cat, setCat] = useState('home'), [ghost, setGhost_] = useState(null), [sel, setSel_] = useState(null), [spd, setSpd_] = useState(1), [intro, setIntro] = useState(true), [toast, setToast] = useState(null), [who, setWho] = useState('smous'), [menu, setMenu] = useState(false), [age, setAge] = useState(null), [fail, setFail] = useState(''), [low, setLow] = useState(false), [ask2, setAsk2] = useState(null), [sure, setSure] = useState(false), [music, setMusic] = useState(wantsMusic), band = useRef(null), alarm = useRef(null);
   const hadSave = useRef(null), seen = useRef(0);
   if (!sim.current) { const s = load(); hadSave.current = !!s; sim.current = createSim(s || newGame(1 + Math.floor(Math.random() * 1e6))); seen.current = s && s.log[0] ? s.log[0].id : 0; }
   const S = sim.current, s = S.state;
@@ -58,9 +61,11 @@ export default function App() {
     onGhost: moveGhost,
     onTap(x, z) {
       if (ghostRef.current) return moveGhost(x, z);
+      if (sim.current.state.crisis) { setTab(null); setSel(null); if (!sim.current.danger.called()) sim.current.danger.call(6); sim.current.danger.rally(x, z); return tick(); }
       const [i, j] = cellAt(x, z), uid = sim.current.occupied(i, j); setTab(null);
       if (uid) return setSel(uid); setSel(null);
       const guest = world.current.traderAt(x, z); if (guest) { setWho(guest); setFail(''); return setTab('trade'); }
+      const p = world.current.personAt(x, z); if (p) { const st = sim.current.state, f = famOf(st, p.fam), b = st.bld.find((q) => q.uid === p.job); return flash(`${fullName(st, p)}${p.hurt ? ', injured' : b ? `, at the ${BLD[b.type].name.toLowerCase()}` : ', free hands'}. ${The(f)}: ${mood(f).toLowerCase()}.`); }
       const n = world.current.nodeAt(x, z); if (n) flash(`${NODE_NAME[n.type]}: ${n0(sim.current.state.nodes[n.id])} left`);
     },
   };
@@ -74,6 +79,8 @@ export default function App() {
     return () => { clearInterval(t); clearInterval(sv); removeEventListener('pagehide', bye); document.removeEventListener('visibilitychange', bye); w.dispose(); band.current.dispose(); };
   }, []);
   useEffect(() => { const e = s.log[0]; if (e && e.id > seen.current) { const fresh = s.log.filter((l) => l.id > seen.current), top = fresh.find((l) => l.tone === 'bad') || fresh.find((l) => l.tone) || e; seen.current = e.id; if (!intro) flash(top.text, top.tone); } });
+  // a new danger: slow down, and look at it
+  useEffect(() => { const c = s.crisis, id = c ? c.k + c.pow : null; if (id === alarm.current) return; alarm.current = id; if (!c || intro) return; setGhost(null); setSel(null); setTab(null); if (spd > 1) setSpd(1); const [x, z] = c.k === 'fire' ? [c.brk[0] * 0.8, c.brk[1] * 0.8] : S.danger.spot(); world.current.focus(x, z, 62); });
   useEffect(() => { if (!toast) return; const t = setTimeout(() => setToast(null), 4200); return () => clearTimeout(t); }, [toast]);
 
   function start(fresh) {
@@ -94,7 +101,7 @@ export default function App() {
 
   const date = dateOf(s), food = foodOf(s), cap = capOf(s), needs = needsOf(s), ready = needs.every((n) => n.ok) && !s.won, tip = hint(s), next = needs.find((n) => !n.ok), selB = sel && s.bld.find((b) => b.uid === sel), months = food / Math.max(1, s.ppl.length * 1.44);
   const shown = ['timber', 'reeds', 'stone', 'clay', 'iron', 'tools', 'hides', 'wool', 'fodder', 'wheat', 'coal', 'leather', 'cloth', 'fruit', 'brandy', 'beer', 'carts'].filter((r, i) => i < 2 || r === 'tools' || r === 'iron' || s.res[r] >= 1);
-  const playing = !intro && !s.over && !s.ask && !age && !menu;
+  const playing = !intro && !s.over && !s.ask && !age && !menu, ask = s.ask && askOf(s), asking = s.fam.filter((f) => f.want).length;
   const open = (t) => { setTab(tab === t ? null : t); setSel(null); setGhost(null); };
 
   return (
@@ -109,7 +116,8 @@ export default function App() {
           <div className="speed" role="group" aria-label="Speed">{[[0, '⏸', 'Pause'], [1, '1×', 'Normal speed'], [2, '2×', 'Double speed'], [4, '4×', 'Fastest']].map(([v, t, l]) => <button key={v} aria-label={l} aria-pressed={spd === v} className={spd === v ? 'on' : ''} onClick={() => setSpd(v)}>{t}</button>)}</div>
         </header>
         <button className="goods" onClick={() => open('goods')} aria-label="Goods in store">{shown.map((r) => <span key={r} title={RES[r].name} className={s.res[r] >= cap - 1 ? 'full' : r === 'tools' && toolFactor(s) < 0.75 ? 'low' : ''}>{RES[r].em}{n0(s.res[r])}</span>)}<span title="Rixdollars">🪙{n0(s.rds)}</span></button>
-        {playing && !ghost && !tab && !selB && <div className="goal">
+        {playing && s.crisis && !ghost && !tab && <Danger s={s} S={S} tick={tick} look={() => { const [x, z] = S.danger.spot(); world.current.focus(x, z, 52); }} />}
+        {playing && !s.crisis && !ghost && !tab && !selB && <div className="goal">
           {ready ? <><span><small>{s.age === 4 ? 'Everything is in place' : `Ready to become a ${AGES[s.age + 1].name.toLowerCase()}`}</small><b>{s.age === 4 ? 'Declare your town' : AGES[s.age + 1].line}</b></span><button className="go" onClick={() => { if (S.advance()) { setAge(s.won ? 'won' : s.age); } }}>{s.age === 4 ? 'Declare' : 'Advance'}</button></>
             : tip ? <><span><small>Next step</small><b>{tip[1]}</b></span><button className="go" onClick={() => choose(tip[0])}>{BLD[tip[0]].em} Build</button></>
               : next && !s.won ? <><span><small>{AGES[s.age].name}: {needs.filter((n) => n.ok).length} of {needs.length} goals met</small><b>{next.text}{next.want > 1 ? ` (${next.have}/${next.want})` : ''}</b></span><button className="ic" onClick={() => open('town')}>Goals</button></> : null}
@@ -133,6 +141,7 @@ export default function App() {
             <div><h3>You buy</h3>{PARTNERS[who].sells.map((r) => <button key={r} disabled={!S.open(who) || s.rds < S.price(who, r, true)} onClick={() => { setFail(S.trade(who, r, true)); tick(); }}><span>{r === 'cow' ? '🐄 1 Cow' : `${RES[r].em} ${S.lotOf(r)} ${RES[r].name}`}<small>{r === 'cow' ? 'Joins your kraal' : `You have ${n0(s.res[r])}`}</small></span><b>−{S.price(who, r, true)}</b></button>)}
               {who !== 'smous' && s.age >= 1 && <button onClick={() => { setFail(S.gift(who)); tick(); }}><span>🎁 Send a gift of food<small>Costs 12 food, raises goodwill</small></span></button>}</div></div></>}</section>}
 
+        {tab === 'folk' && <Folk s={s} S={S} tick={tick} flash={flash} />}
         {tab === 'town' && <Town s={s} needs={needs} />}
         {tab === 'goods' && <section className="sheet pad"><h2>Stores <small>Room for {cap} of each</small></h2><div className="stock">{Object.entries(RES).filter(([r]) => s.res[r] >= 1 || r === 'timber').map(([r, q]) => <div key={r}><span>{q.em} {q.name}</span><b className={s.res[r] >= cap - 1 ? 'gold' : ''}>{n0(s.res[r])}</b><Bar v={s.res[r] / cap} tone={q.food ? 'green' : ''} /></div>)}</div></section>}
 
@@ -142,18 +151,18 @@ export default function App() {
 
         {ghost && <section className="bar"><div className="info"><b>{BLD[ghost.type].em} {BLD[ghost.type].name}</b><span className={ghost.why ? 'bad' : 'ok'}>{ghost.why || 'Good spot. Drag to move it.'}</span></div><div className="btns"><button className="ic no" onClick={() => setGhost(null)}>Cancel</button><button className="ic" onClick={turn}>⟳ Turn</button><button className="go" disabled={!!ghost.why} onClick={build}>Build here</button></div></section>}
 
-        {!ghost && !selB && <nav className="tabs">{[['build', '🏗️', 'Build'], ['work', '🧑‍🌾', 'Work'], ['learn', '📖', 'Learn'], ['trade', '⚖️', 'Trade'], ['town', '🏘️', 'Town']].map(([id, em, name]) => <button key={id} className={tab === id ? 'on' : ''} onClick={() => open(id)}><i>{em}{id === 'work' && freeHands(s) > 0 && <em>{freeHands(s)}</em>}{id === 'trade' && s.vis.some((v) => S.open(v.who)) && <em>{s.vis.filter((v) => S.open(v.who)).length}</em>}</i>{name}</button>)}</nav>}
+        {!ghost && !selB && <nav className="tabs">{[['build', '🏗️', 'Build'], ['work', '🧑‍🌾', 'Work'], ['learn', '📖', 'Learn'], ['trade', '⚖️', 'Trade'], ['folk', '👪', 'People'], ['town', '🏘️', 'Town']].map(([id, em, name]) => <button key={id} className={tab === id ? 'on' : ''} onClick={() => open(id)}><i>{em}{id === 'work' && freeHands(s) > 0 && <em>{freeHands(s)}</em>}{id === 'folk' && asking > 0 && <em>{asking}</em>}{id === 'trade' && s.vis.some((v) => S.open(v.who)) && <em>{s.vis.filter((v) => S.open(v.who)).length}</em>}</i>{name}</button>)}</nav>}
         {toast && <div key={toast.k} className={'toast ' + toast.tone} role="status">{toast.text}</div>}
       </>}
 
       {intro && <div className="modal title"><div className="panel intro"><img className="logo" src="./favicon.svg" alt="" /><h1>Uitspan</h1><p className="lead">Three wagons, twelve people, and winter nine months away.</p><p>It is spring, 1850, in the grasslands of the Utrecht district. Build homes, plant maize, tend the herds, and grow a camp into a town.</p>
-        <ul className="how"><li><b>Drag</b> to look around, <b>pinch</b> to zoom, <b>twist</b> to turn.</li><li>Tap <b>Build</b>, choose something, and people will put it up.</li><li>Plant in <b>spring</b>, harvest in <b>autumn</b>, and store food and firewood for <b>winter</b>.</li></ul>
+        <ul className="how"><li><b>Drag</b> to look around, <b>pinch</b> to zoom, <b>twist</b> to turn.</li><li>Tap <b>Build</b>, choose something, and people will put it up.</li><li>Plant in <b>spring</b>, harvest in <b>autumn</b>, and store food and firewood for <b>winter</b>.</li><li>Look after your <b>families</b>, and when danger comes, <b>call people</b> and tap where they should go.</li></ul>
         <div className="btns">{hadSave.current && <button className="go" onClick={() => start(false)}>Continue</button>}<button className={hadSave.current ? 'ic' : 'go'} onClick={() => (hadSave.current && !sure ? setSure(true) : start(true))}>{!hadSave.current ? 'Unyoke the oxen' : sure ? 'Erase saved town?' : 'Start again'}</button></div>
         <button className="ic tune" aria-pressed={music} onClick={toggleMusic}>{music ? '🎵 Music on' : '🔇 Music off'}</button>
         <p className="fine">A story game, not a history lesson. Hlubi, Zulu and other communities lived in and used this region long before the wagons came. Your valley is imagined, and your neighbours are not far away.</p></div></div>}
-      {!intro && s.ask && <div className="modal"><div className="panel" role="dialog" aria-modal="true"><div className="crest">{ASK[s.ask].em}</div><h2>{ASK[s.ask].title}</h2><p>{ASK[s.ask].text}</p>{ASK[s.ask].opts.map((o, i) => <button key={i} className="opt" onClick={() => { S.answer(i); tick(); }}><b>{o.t}</b><span>{o.d}</span></button>)}</div></div>}
-      {age !== null && <div className="modal"><div className="panel intro" role="dialog" aria-modal="true"><div className="crest">{age === 'won' ? '🏛️' : ['⛺', '🛖', '🏠', '⛪', '🏛️'][age]}</div><h2>{age === 'won' ? 'You built a town' : AGES[age].name}</h2><p>{age === 'won' ? `It took until ${date.month} ${date.year}. ${popOf(s)} people call it home. You can keep playing for as long as you like.` : AGES[age].line}</p>{age !== 'won' && <p className="fine">New: {Object.values(BLD).filter((b) => b.age === age && b.cat && !b.tech).map((b) => b.name).join(', ')}.</p>}<button className="go full" onClick={() => setAge(null)}>Carry on</button></div></div>}
-      {s.over && !intro && <div className="modal"><div className="panel intro" role="dialog" aria-modal="true"><div className="crest">🌾</div><h2>The valley is quiet again</h2><p>{s.over}</p><button className="go full" onClick={() => start(true)}>Try again</button></div></div>}
+      {!intro && ask && <div className="modal"><div className="panel" role="dialog" aria-modal="true"><div className="crest">{ask.em}</div><h2>{ask.title}</h2><p>{ask.text}</p>{ask.opts.map((o, i) => <button key={i} className="opt" disabled={!o.ok} onClick={() => { S.answer(i); tick(); }}><b>{o.t}</b><span>{o.d}{!o.ok && ' You do not have enough.'}</span></button>)}</div></div>}
+      {age !== null && <div className="modal"><div className="panel intro" role="dialog" aria-modal="true"><div className="crest">{age === 'won' ? '🏛️' : ['⛺', '🛖', '🏠', '⛪', '🏛️'][age]}</div><h2>{age === 'won' ? 'You built a town' : AGES[age].name}</h2><p>{age === 'won' ? `It took until ${date.month} ${date.year}. ${popOf(s)} people call it home. You can keep playing for as long as you like.` : AGES[age].line}</p>{age === 'won' && <Years s={s} />}{age !== 'won' && <p className="fine">New: {Object.values(BLD).filter((b) => b.age === age && b.cat && !b.tech).map((b) => b.name).join(', ')}.</p>}<button className="go full" onClick={() => setAge(null)}>Carry on</button></div></div>}
+      {s.over && !intro && <div className="modal"><div className="panel intro" role="dialog" aria-modal="true"><div className="crest">🌾</div><h2>The valley is quiet again</h2><p>{s.over}</p><Years s={s} /><button className="go full" onClick={() => start(true)}>Try again</button></div></div>}
       {ask2 && <div className="modal"><div className="panel" role="dialog" aria-modal="true"><h2>Take it down?</h2><p>{s.bld.find((b) => b.uid === ask2)?.prog < 1 ? 'You get all the goods back.' : 'You get half the goods back. This cannot be undone.'}</p><div className="btns"><button className="ic grow" onClick={() => setAsk2(null)}>Keep it</button><button className="go" onClick={() => { S.remove(ask2); setAsk2(null); setSel(null); }}>Take down</button></div></div></div>}
       {menu && <div className="modal"><div className="panel" role="dialog" aria-modal="true"><h2>{date.month} {date.year}</h2><div className="log">{s.log.slice(0, 12).map((l) => <p key={l.id} className={l.tone}>{l.text}</p>)}</div>
         <div className="row"><span>Music</span><button className="ic" aria-pressed={music} onClick={toggleMusic}>{music ? 'On' : 'Off'}</button></div>
@@ -163,6 +172,27 @@ export default function App() {
   );
 }
 
+// The card for a danger: how it is going, and how many people are on it.
+function Danger({ s, S, tick, look }) {
+  const c = s.crisis, K = CRISIS[c.k], D = S.danger, n = D.called(), sp = D.special(), no = D.refusing(), hurt = s.ppl.filter((p) => p.hurt).length, warn = c.st === 'warn';
+  const how = warn ? `Here in about ${Math.ceil(c.left)} seconds` : c.k === 'fire' ? `${Object.keys(c.cells).length} patches burning` : c.k === 'locusts' ? `${n0((c.str / (85 * c.pow)) * 100)}% of the swarm left` : c.k === 'lions' ? `${c.lions.filter((l) => l.st !== 'flee').length} lions, ${c.took} animals taken` : c.t < 58 ? `The water drops in about ${Math.ceil(58 - c.t)} seconds` : 'The water is dropping';
+  return <section className={'danger' + (warn ? '' : ' on')} role="region" aria-label={K.name}>
+    <div className="dt"><b>{K.em} {K.name}</b><small>{how}</small><button className="ic" onClick={look}>Show me</button></div>
+    <p>{n ? K.tap : warn ? K.soon : K.now}</p>
+    <div className="dc"><button className="pm" aria-label="Send four back" disabled={!n} onClick={() => { D.release(4); tick(); }}>−</button><b className="num">{n}<small>called</small></b><button className="pm" aria-label="Call four more" onClick={() => { D.call(4); tick(); }}>+</button><button className="go" onClick={() => { D.call(99); tick(); }}>Call everyone</button><button className="ic sp" disabled={!sp.ok} onClick={() => { D.doSpecial(); tick(); }}><b>{sp.t}</b><small>{sp.d}</small></button></div>
+    {(no > 0 || hurt > 0) && <p className="fine">{hurt > 0 && `${hurt} injured. `}{no > 0 && `${no} ${no > 1 ? 'people are' : 'person is'} too unhappy with you to help.`}</p>}
+  </section>;
+}
+const Years = ({ s }) => <div className="years">{chapters(s).map((c) => <p key={c.y}><b>{c.y}</b> {c.title}</p>)}</div>;
+function Folk({ s, S, tick, flash }) {
+  const [view, setView] = useState('fam'), months = (w) => Math.max(0, (w.by - s.t) / MONTH), list = s.fam.slice().sort((a, b) => (b.want ? 1 : 0) - (a.want ? 1 : 0) || a.hap - b.hap);
+  const copy = async () => { try { await navigator.clipboard.writeText(storyText(s)); flash('Your story is copied.', 'good'); } catch { flash('This browser would not copy it.', 'bad'); } };
+  return <section className="sheet pad"><div className="cats flat top0"><button className={view === 'fam' ? 'on' : ''} onClick={() => setView('fam')}>👪 Families</button><button className={view === 'book' ? 'on' : ''} onClick={() => setView('book')}>📜 Chronicle</button></div>
+    {view === 'fam' ? <><p className="fine">Happy families work faster. Unhappy ones stay at home when danger comes, and in the end they leave.{s.feud && <b className="bad"> {The(famOf(s, s.feud.a))} and {the(famOf(s, s.feud.b))} are not speaking.</b>}</p>
+      <div className="fams">{list.map((f) => { const w = f.want, K = SKILL[f.skill], m = w && months(w), ok = w && w.k === 'give' && s.res[w.r] >= w.n; return <div key={f.id} className="fam"><div className="fh"><b>{K.em} {The(f)}</b><small>{membersOf(s, f.id).length} {membersOf(s, f.id).length > 1 ? 'people' : 'person'}, {mood(f).toLowerCase()}</small></div><Bar v={f.hap / 100} tone={f.hap >= 50 ? 'green' : f.hap >= 30 ? 'gold' : 'red'} /><p><b>{K.name}.</b> {K.d}. <b>{TEMPER[f.tmp].name}.</b> {TEMPER[f.tmp].d}</p>
+        {w && <div className="want"><span>They ask for {wantText(w)}.<small>{m < 1 ? 'They will not wait much longer' : `They will wait about ${Math.round(m)} ${Math.round(m) > 1 ? 'months' : 'month'}`}</small></span>{w.k === 'give' ? <button className="go" disabled={!ok} onClick={() => { S.folk.give(f.id); tick(); }}>{ok ? 'Give' : `Have ${n0(s.res[w.r])}`}</button> : <small className="gold">Build one</small>}</div>}</div>; })}</div></>
+      : <><div className="book">{chapters(s).reverse().map((c) => <div key={c.y}><h3>{c.y}: {c.title}</h3>{c.list.slice().reverse().map((e, i) => <p key={i}><i>{e.em}</i><span><small>{e.month}</small>{e.text}</span></p>)}</div>)}</div><button className="ic" onClick={copy}>Copy the story</button></>}</section>;
+}
 function Jobs({ s, b, S, tick, name, onName }) {
   const n = workersOf(s, b.uid), max = BLD[b.type].slots;
   return <div className="jobs">{name ? <button className="who" onClick={onName}><b>{BLD[b.type].em} {BLD[b.type].name}</b><small>{statusOf(s, b)}</small></button> : <span className="who"><b>Workers</b><small>{freeHands(s)} free hands</small></span>}

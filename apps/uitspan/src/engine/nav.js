@@ -18,6 +18,10 @@ export function createNav({ walk, nx, nz, x0, z0, cs }) {
     return null;
   }
 
+  // Which squares can be stepped to from each square, worked out once: up to eight each, -1 marks the end.
+  const next = new Int32Array(nx * nz * 8).fill(-1);
+  for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) { let n = (j * nx + i) * 8; for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) { const a = i + di, b = j + dj; if ((!di && !dj) || !freeCell(a, b) || (di && dj && (!freeCell(a, j) || !freeCell(i, b)))) continue; next[n++] = b * nx + a; } }
+
   // Steps from every square to the goal square (breadth-first, never cutting a blocked corner).
   function field(gi, gj) {
     const key = gj * nx + gi;
@@ -26,13 +30,8 @@ export function createNav({ walk, nx, nz, x0, z0, cs }) {
     let h = 0, t = 0;
     d[key] = 0; q[t++] = key;
     while (h < t) {
-      const k = q[h++], i = k % nx, j = (k / nx) | 0;
-      for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) {
-        const a = i + di, b = j + dj;
-        if (!freeCell(a, b) || d[b * nx + a] <= d[k] + 1) continue;
-        if (di && dj && (!freeCell(a, j) || !freeCell(i, b))) continue;
-        d[b * nx + a] = d[k] + 1; q[t++] = b * nx + a;
-      }
+      const k = q[h++], v = d[k] + 1;
+      for (let n = k * 8, e = n + 8; n < e && next[n] >= 0; n++) if (d[next[n]] > v) { d[next[n]] = v; q[t++] = next[n]; }
     }
     if (fields.size > 200) fields.clear();
     fields.set(key, d);
