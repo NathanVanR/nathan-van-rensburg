@@ -1,13 +1,14 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { turtle, layout, tileSet, matchKey, isFree, openPairs, dealWithOrder, deal, remove, reshuffle, tilesLeft, isWon } from './engine.js';
+import { turtle, tower, layout, tileSet, matchKey, isFree, openPairs, dealWithOrder, deal, remove, reshuffle, tilesLeft, isWon } from './engine.js';
 
 const T = (id, x, y, z, kind = 'd1') => ({ id, x, y, z, kind, gone: false });
 
-test('the turtle has 144 distinct positions and the tile set has 144 tiles', () => {
-  const p = turtle();
-  assert.equal(p.length, 144);
-  assert.equal(new Set(p.map(q => `${q.x},${q.y},${q.z}`)).size, 144);
+test('both layouts have 144 distinct positions and the tile set has 144 tiles', () => {
+  for (const p of [turtle(), tower()]) {
+    assert.equal(p.length, 144);
+    assert.equal(new Set(p.map(q => `${q.x},${q.y},${q.z}`)).size, 144);
+  }
   assert.equal(tileSet().length, 144);
   assert.equal(layout(true).length, 144);
 });

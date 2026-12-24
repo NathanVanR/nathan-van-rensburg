@@ -23,9 +23,20 @@ export function turtle() {
   return p;
 }
 
-/* For a portrait screen the turtle is turned on its side, so the tiles come out bigger. The rules then run on
-   the turned layout, which keeps "left and right" true to what the player sees. */
-export const layout = tall => turtle().map(({ x, y, z }) => (tall ? { x: y, y: x, z } : { x, y, z }));
+/* A portrait screen gets a tower instead: seven tiles wide, so on a phone they come out about half as big again
+   as on a turned turtle. 56 + 40 + 30 + 12 + 6 = 144 positions. */
+export function tower() {
+  const p = [];
+  const block = (x0, x1, y0, y1, z) => { for (let y = y0; y <= y1; y += 2) for (let x = x0; x <= x1; x += 2) p.push({ x, y, z }); };
+  block(0, 12, 0, 14, 0);
+  block(2, 10, 0, 14, 1);
+  block(2, 10, 2, 12, 2);
+  block(4, 8, 4, 10, 3);
+  block(5, 7, 5, 9, 4);
+  return p;
+}
+
+export const layout = tall => (tall ? tower() : turtle());
 
 /* 34 kinds four times each, plus four flowers and four seasons: 144 tiles. */
 export const SUITED = ['d', 'b', 'c']; // dots, bamboo, characters

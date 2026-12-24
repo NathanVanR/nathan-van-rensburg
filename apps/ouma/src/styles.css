@@ -141,6 +141,9 @@ button.primary { background: var(--gold); color: #2a1f08; border-color: var(--go
   75% { translate: 4px 0; }
 }
 
+/* On a phone every bit of width goes to the cards and tiles. */
+@media (max-width: 500px) { .app { padding-left: 5px; padding-right: 5px; } }
+
 @media (max-width: 400px) {
   .tools { gap: 6px; padding-left: 6px; padding-right: 6px; }
   .tools button { padding-left: 2px; padding-right: 2px; }

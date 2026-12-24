@@ -39,23 +39,23 @@
 .corner {
   position: absolute;
   top: calc(var(--cw) * .04);
-  left: calc(var(--cw) * .07);
+  left: calc(var(--cw) * .05);
   display: flex;
   align-items: baseline;
   gap: 1px;
   font-weight: 700;
-  font-size: calc(var(--cw) * .3);
+  font-size: calc(var(--cw) * .41);
   line-height: 1;
-  letter-spacing: -.04em;
+  letter-spacing: -.06em;
 }
 .corner i { font-style: normal; font-size: .85em; }
 .pip {
   position: absolute;
-  inset: 32% 0 0 0;
+  inset: 36% 0 0 0;
   display: grid;
   place-items: center;
   font-family: Georgia, 'Times New Roman', serif;
-  font-size: calc(var(--cw) * .55);
+  font-size: calc(var(--cw) * .68);
   line-height: 1;
 }
 

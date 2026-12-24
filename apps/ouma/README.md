@@ -20,8 +20,8 @@ the legal pile it overlaps most and slides back anywhere else. Draw 1 or 3, a da
 **Mahjong** (`src/mahjong`, `#/mahjong`). Mahjong solitaire on the classic turtle (144 tiles). Tap two free tiles of the
 same kind to take them off; any two flowers match, and so do any two seasons. A tile is free when nothing lies on it
 and its left or right side is open; tiles that are not free are drawn slightly darker. Every deal is built backwards
-from a solution, so it can always be won. On a portrait screen the turtle is dealt on its side so the tiles are
-bigger. Wenk (hint), Skommel (reshuffle, which keeps the board winnable where it can) and Ontdoen (undo).
+from a solution, so it can always be won. A portrait screen gets a tower, seven tiles
+wide, instead of the turtle, so the tiles are bigger. Wenk (hint), Skommel (reshuffle, which keeps the board winnable where it can) and Ontdoen (undo).
 
 **Drie-drie** (`src/driedrie`, `#/drie-drie`). A messy heap of 90 picture tiles (ten pictures, nine of each) and six
 slots. Tap a tile with nothing on it and it goes to a slot; three alike disappear. Clear the heap to win. Six slots

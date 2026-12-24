@@ -214,9 +214,9 @@ function Board({ game, onStock, onCard, onDrop, shake, moved }) {
     return () => { ro.disconnect(); removeEventListener('resize', measure); };
   }, []);
 
-  const gap = Math.max(4, Math.round(box.w * 0.014));
+  const gap = Math.max(3, Math.round(box.w * 0.01));
   const cw = (box.w - gap * 6) / 7;
-  const ch = cw * 1.4;
+  const ch = cw * 1.45;
   const colX = i => i * (cw + gap);
   const tabY = ch + gap * 3;
 
@@ -237,7 +237,7 @@ function Board({ game, onStock, onCard, onDrop, shake, moved }) {
   let boardH = tabY + ch;
   const colBottom = [];
   game.tab.forEach((p, col) => {
-    const down = cw * 0.15, up = cw * 0.33;
+    const down = cw * 0.15, up = cw * 0.45;
     const offsets = p.slice(0, -1).map(c => (c.up ? up : down));
     const need = offsets.reduce((a, b) => a + b, 0);
     const room = box.h - tabY - ch;

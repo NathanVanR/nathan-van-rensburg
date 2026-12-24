@@ -10,11 +10,18 @@ import './mahjong.css';
 const load = (k, d) => loadAll('mahjong.' + k, d);
 const save = (k, v) => saveAll('mahjong.' + k, v);
 const MAX_UNDO = 200;
-// A portrait screen gets the turtle on its side, so the tiles come out bigger. Decided when a game is dealt.
+// A portrait screen gets a narrower layout, so the tiles come out bigger. Decided when a game is dealt.
 const portrait = () => innerHeight > innerWidth;
 
+// A saved game nobody has touched is dealt again, so it gets the layout that suits the screen now.
+const start = () => {
+  const saved = load('game', null);
+  if (!saved) return deal(dailySeed(), portrait());
+  return saved.removed || saved.shuffles ? saved : deal(saved.seed, portrait());
+};
+
 export default function Mahjong({ onExit }) {
-  const [game, setGame] = useState(() => load('game', null) || deal(dailySeed(), portrait()));
+  const [game, setGame] = useState(start);
   const [elapsed, setElapsed] = useState(() => load('elapsed', 0));
   const [history, setHistory] = useState([]);
   const [selected, setSelected] = useState(null);
