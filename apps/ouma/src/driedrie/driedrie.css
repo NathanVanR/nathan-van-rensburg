@@ -23,10 +23,12 @@
 }
 .dd-tile .picture { pointer-events: none; padding-bottom: calc(var(--w) * .04); }
 
-/* Covered tiles are clearly darker, so the ones that can be taken stand out. */
-.dd-tile.covered { filter: brightness(.58) saturate(.7); cursor: default; }
+/* Covered tiles look the same as open ones on purpose: spotting which can be taken is part of the game. The edge
+   and shadow show what lies on what. */
+.heap .dd-tile { border-color: #a8956a; box-shadow: inset 0 calc(var(--w) * -.05) 0 #dcc99c, 0 3px 7px rgba(0, 0, 0, .6); }
+.heap .dd-tile.covered { cursor: default; }
 
-.dd-tile.hint { animation: beckon .6s infinite alternate ease-in-out; box-shadow: 0 0 0 5px #4fc3f7, 0 2px 8px rgba(0, 0, 0, .5); }
+.heap .dd-tile.hint { animation: beckon .6s infinite alternate ease-in-out; box-shadow: 0 0 0 5px #4fc3f7, 0 2px 8px rgba(0, 0, 0, .5); }
 @keyframes beckon { to { scale: 1.08; } }
 
 .dd-tile.going { animation: going .38s .27s both ease-in; }

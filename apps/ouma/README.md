@@ -24,7 +24,8 @@ from a solution, so it can always be won. A portrait screen gets a tower, seven 
 wide, instead of the turtle, so the tiles are bigger. Wenk (hint), Skommel (reshuffle, which keeps the board winnable where it can) and Ontdoen (undo).
 
 **Drie-drie** (`src/driedrie`, `#/drie-drie`). A messy heap of 90 picture tiles (ten pictures, nine of each) and six
-slots. Tap a tile with nothing on it and it goes to a slot; three alike disappear. Clear the heap to win. Six slots
+slots. Tap a tile with nothing on it and it goes to a slot; three alike disappear. Covered tiles are not marked: seeing
+what is open is part of the game, and a covered tile just shakes. Clear the heap to win. Six slots
 full with no three is not the end: Skommel puts them back and mixes the heap, or Ontdoen takes back the last tile.
 Every deal and every reshuffle can be won. Wenk lights up the nearest three. `KINDS` and `TILES` in `engine.js` set
 how hard it is.
