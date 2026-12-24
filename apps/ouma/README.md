@@ -23,8 +23,20 @@ and its left or right side is open; tiles that are not free are drawn slightly d
 from a solution, so it can always be won. On a portrait screen the turtle is dealt on its side so the tiles are
 bigger. Wenk (hint), Skommel (reshuffle, which keeps the board winnable where it can) and Ontdoen (undo).
 
-Both keep the game in progress in localStorage (keys start with `ouma.`). In December the card backs turn red and the
-messages say Geseënde Kersfees.
+**Drie-drie** (`src/driedrie`, `#/drie-drie`). A messy heap of 90 picture tiles (ten pictures, nine of each) and six
+slots. Tap a tile with nothing on it and it goes to a slot; three alike disappear. Clear the heap to win. Six slots
+full with no three is not the end: Skommel puts them back and mixes the heap, or Ontdoen takes back the last tile.
+Every deal and every reshuffle can be won. Wenk lights up the nearest three. `KINDS` and `TILES` in `engine.js` set
+how hard it is.
+
+All three keep the game in progress in localStorage (keys start with `ouma.`).
+
+## Seasons
+
+`src/shared/season.js` works out the time of year: Christmas (all of December), Easter (the week before Good Friday to
+Easter Monday) and Heritage Day (17 to 24 September, with a Voortrekker theme). It changes the colours, the card
+backs, the greetings and the pictures in Drie-drie (`src/driedrie/Picture.jsx`). To see one early, open
+`/ouma/?seisoen=paasfees` (or `erfenis`, `kersfees`, `gewoon`).
 
 ## Adding a game
 
@@ -34,4 +46,9 @@ Add a folder under `src/`, a route and a card in `src/App.jsx`, and its test fil
 ## PWA
 
 It installs to the home screen and works offline. The service worker's scope is /ouma/, separate from the games
-room's. Updates install in the background and take over on the next launch.
+room's.
+
+Updates arrive by themselves; nobody has to install anything. `src/shared/updates.js` looks for a new version when the
+app opens, when it comes back to the front, and every half hour. It loads on the list of games, just after opening, or
+when the app goes to the background or comes back, never in the middle of a game. `public/takeover.js` runs in the
+service worker and reloads pages from before this existed.

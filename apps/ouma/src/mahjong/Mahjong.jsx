@@ -1,7 +1,8 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { deal, isFree, matches, openPairs, remove, reshuffle, tilesLeft, isWon } from './engine.js';
 import { randomSeed, dailySeed, isDailySeed } from '../shared/random.js';
-import { load as loadAll, save as saveAll, isDecember, fmtTime, fmtDaily, plural } from '../shared/util.js';
+import { load as loadAll, save as saveAll, fmtTime, fmtDaily, plural } from '../shared/util.js';
+import { winMessage } from '../shared/season.js';
 import GameBar from '../shared/GameBar.jsx';
 import Face, { tileName } from './Face.jsx';
 import './mahjong.css';
@@ -119,7 +120,7 @@ export default function Mahjong({ onExit }) {
       {won && (
         <div className="win" role="dialog" aria-label="Jy het gewen">
           <div className="win-card">
-            <h2>{isDecember() ? 'Geseënde Kersfees, jy het gewen!' : 'Jy het gewen!'}</h2>
+            <h2>{winMessage()}</h2>
             <p>Al 72 pare in {fmtTime(elapsed)}{game.shuffles ? `, met ${plural(game.shuffles, 'skommeling', 'skommelings')}` : ''}.</p>
             <div className="row">
               <button className="primary" onClick={() => newGame(randomSeed())}>Nuwe spel</button>

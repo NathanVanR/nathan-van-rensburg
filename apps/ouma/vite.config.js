@@ -9,13 +9,13 @@ export default defineConfig({
   plugins: [
     react(),
     VitePWA({
-      // A new version takes over on the next launch. The game in progress is saved, so nothing is lost.
       registerType: 'autoUpdate',
+      injectRegister: null,   // src/shared/updates.js does it
       includeAssets: ['favicon.svg', 'apple-touch-icon.png'],
       manifest: {
         name: 'Speelkamer',
         short_name: 'Speelkamer',
-        description: 'Solitaire en Mahjong. Werk ook sonder internet.',
+        description: 'Solitaire, Mahjong en Drie-drie. Werk ook sonder internet.',
         lang: 'af',
         start_url: './',
         scope: './',
@@ -30,6 +30,8 @@ export default defineConfig({
         ]
       },
       workbox: {
+        importScripts: ['takeover.js'],
+        globIgnores: ['takeover.js'],
         skipWaiting: true,
         clientsClaim: true,
         globPatterns: ['**/*.{js,css,html,svg,png}']

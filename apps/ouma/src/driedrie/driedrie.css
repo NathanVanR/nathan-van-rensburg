@@ -1,0 +1,45 @@
+/* Drie-drie: the six slots and the heap. Shared pieces (bar, buttons, dialogs) are in ../styles.css. */
+
+.slots {
+  display: grid; grid-template-columns: repeat(6, 1fr); gap: 5px;
+  max-width: 520px; margin: 0 auto 12px; padding: 6px;
+  border-radius: 16px; background: rgba(0, 0, 0, .3);
+  position: relative; z-index: 10;
+}
+.place { aspect-ratio: 1; border-radius: 11px; border: 2px dashed rgba(255, 255, 255, .35); container-type: inline-size; }
+.slots.nearly { box-shadow: 0 0 0 3px var(--gold); }
+.place .dd-tile { --w: 100cqw; width: calc(100% + 4px); height: calc(100% + 4px); margin: -2px; }
+
+.heap { display: flex; justify-content: center; user-select: none; -webkit-user-select: none; touch-action: manipulation; }
+.heap .tiles { position: relative; }
+.heap .dd-tile { position: absolute; width: var(--w); height: var(--w); cursor: pointer; }
+
+.dd-tile {
+  display: block; padding: 0;
+  border: 1px solid #cdbb92; border-radius: calc(var(--w) * .18);
+  background: linear-gradient(160deg, #fffdf7, #f6ecd6);
+  box-shadow: inset 0 calc(var(--w) * -.05) 0 #dcc99c, 0 2px 5px rgba(0, 0, 0, .45);
+  font-size: calc(var(--w) * .66);
+}
+.dd-tile .picture { pointer-events: none; padding-bottom: calc(var(--w) * .04); }
+
+/* Covered tiles are clearly darker, so the ones that can be taken stand out. */
+.dd-tile.covered { filter: brightness(.58) saturate(.7); cursor: default; }
+
+.dd-tile.hint { animation: beckon .6s infinite alternate ease-in-out; box-shadow: 0 0 0 5px #4fc3f7, 0 2px 8px rgba(0, 0, 0, .5); }
+@keyframes beckon { to { scale: 1.08; } }
+
+.dd-tile.going { animation: going .38s .27s both ease-in; }
+@keyframes going { 35% { scale: 1.15; } to { scale: 0; } }
+
+.dd-tile:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
+
+/* The "slots are full" card sits low, so the slots stay in view. */
+.win.low { align-items: end; padding-bottom: 100px; }
+.driedrie .win-card p { font-size: 1.15rem; line-height: 1.4; }
+.party { display: flex; justify-content: center; gap: 10px; margin-bottom: 10px; }
+.party .picture { width: 56px; height: 56px; font-size: 46px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .dd-tile.hint, .dd-tile.going { animation: none; }
+}

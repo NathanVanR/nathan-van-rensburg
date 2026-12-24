@@ -4,7 +4,8 @@ import {
   isWon, canAutoFinish, autoStep, isStuck
 } from './engine.js';
 import { randomSeed, dailySeed, isDailySeed } from '../shared/random.js';
-import { load as loadAll, save as saveAll, isDecember, fmtTime, fmtDaily, plural } from '../shared/util.js';
+import { load as loadAll, save as saveAll, fmtTime, fmtDaily, plural } from '../shared/util.js';
+import { winMessage } from '../shared/season.js';
 import GameBar from '../shared/GameBar.jsx';
 import './solitaire.css';
 
@@ -178,7 +179,7 @@ export default function Solitaire({ onExit }) {
       {won && (
         <div className="win" role="dialog" aria-label="Jy het gewen">
           <div className="win-card">
-            <h2>{isDecember() ? 'Geseënde Kersfees, jy het gewen!' : 'Jy het gewen!'}</h2>
+            <h2>{winMessage()}</h2>
             <p>{plural(game.moves, 'skuif', 'skuiwe')} in {fmtTime(elapsed)}, met trek {game.draw}.</p>
             <div className="row">
               <button className="primary" onClick={() => newGame(randomSeed())}>Nuwe spel</button>

@@ -7,7 +7,7 @@
     "dev": "vite --port 5602",
     "build": "vite build",
     "preview": "vite preview --port 5602",
-    "test": "node --test src/solitaire/engine.test.js src/mahjong/engine.test.js"
+    "test": "node --test src/shared/season.test.js src/solitaire/engine.test.js src/mahjong/engine.test.js src/driedrie/engine.test.js"
   },
   "dependencies": {
     "react": "^19.3.1",

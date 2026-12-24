@@ -1,9 +1,12 @@
 import { useEffect, useState } from 'react';
 import Solitaire from './solitaire/Solitaire.jsx';
 import Mahjong from './mahjong/Mahjong.jsx';
-import { isDecember } from './shared/util.js';
+import DrieDrie from './driedrie/DrieDrie.jsx';
+import Picture from './driedrie/Picture.jsx';
+import { season, greeting } from './shared/season.js';
+import { onUpdate, untouched } from './shared/updates.js';
 
-/* The Speelkamer: a list of games, each on its own hash route (#/solitaire, #/mahjong).
+/* The Speelkamer: a list of games, each on its own hash route (#/solitaire, #/mahjong, #/drie-drie).
    To add a game, add its folder under src/, a route below, and a card in GAMES. */
 
 const useRoute = () => {
@@ -54,20 +57,50 @@ const GAMES = [
         <circle cx="55" cy="64" r="5" fill="none" stroke="#2f8a4f" strokeWidth="2.5" />
       </svg>
     )
+  },
+  {
+    path: '/drie-drie',
+    name: 'Drie-drie',
+    blurb: 'Vat drie van dieselfde prentjie tot die hoop skoon is.',
+    art: (
+      <span className="art-threes" aria-hidden="true">
+        {[0, 1, 2].map(i => <span key={i}><Picture kind={0} /></span>)}
+      </span>
+    )
   }
 ];
 
 export default function App() {
   const route = useRoute();
-  useEffect(() => { document.documentElement.toggleAttribute('data-xmas', isDecember()); }, []);
+  const now = season();
+  useEffect(() => {
+    document.documentElement.dataset.season = now;
+    document.querySelector('meta[name="theme-color"]').content = getComputedStyle(document.documentElement).getPropertyValue('--felt-dark').trim();
+  }, [now]);
+
+  // A new version loads itself where nobody is in the middle of a move: here on the list of games, just after
+  // the app is opened, or while it is in the background. Games are saved, so they carry on where they were.
+  const [fresh, setFresh] = useState(false);
+  useEffect(() => onUpdate(() => setFresh(true)), []);
+  useEffect(() => {
+    if (!fresh) return;
+    const playing = GAMES.some(g => route.startsWith(g.path));
+    if (!playing || untouched() || document.hidden) { location.reload(); return; }
+    const f = () => location.reload();
+    document.addEventListener('visibilitychange', f);
+    return () => document.removeEventListener('visibilitychange', f);
+  }, [fresh, route]);
 
   if (route.startsWith('/solitaire')) return <Solitaire onExit={home} />;
   if (route.startsWith('/mahjong')) return <Mahjong onExit={home} />;
 
+  if (route.startsWith('/drie-drie')) return <DrieDrie onExit={home} />;
+
   return (
     <div className="hub">
+      {now !== 'gewoon' && <div className="garland" aria-hidden="true">{[0, 1, 2, 3, 4].map(k => <Picture key={k} kind={k} />)}</div>}
       <h1>Speelkamer</h1>
-      <p className="lead">{isDecember() ? 'Geseënde Kersfees! Kies ’n speletjie.' : 'Kies ’n speletjie.'}</p>
+      <p className="lead">{greeting() && greeting() + '! '}Kies ’n speletjie.</p>
       <div className="game-list">
         {GAMES.map(g => (
           <button key={g.path} className="game-card" onClick={() => navigate(g.path)}>
